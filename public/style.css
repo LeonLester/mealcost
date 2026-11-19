@@ -1205,3 +1205,14 @@ summary.dz-dots::-webkit-details-marker{display:none}
 .fmore summary{cursor:pointer;font-weight:600;min-height:32px}
 .fmore .dz-gh{margin:12px 0 6px}
 .dz-mnut tbody th[scope=row],.dz-mnut tbody td{padding:5px 8px;height:auto}
+
+/* Cronometer-style panels: every area sits in its own bordered box */
+.dz-meal,.dz-meal:last-of-type{border:1px solid var(--line);border-radius:8px;background:var(--paper);padding:12px 14px 10px;margin-top:14px}
+.dz-meal:first-child{margin-top:0}
+.af-res{border:1px solid var(--line);border-radius:8px;background:var(--paper);padding:6px 14px 12px}
+.af-res .af-sec:first-child h2{margin-top:8px}
+.af-row:last-child{border-bottom:0}
+.af-tabs{padding-bottom:8px}
+.af-custom{border-color:var(--line)}
+.dz-mnut{border:1px solid var(--line);border-radius:6px;padding:0 8px}
+.af-selp .dz-mnut{padding:0 8px}
