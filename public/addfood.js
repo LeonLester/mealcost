@@ -77,8 +77,7 @@ function afResultsHtml() {
   if (AF.tab === 'mine') { const l = afReg(Object.keys(S.foods).map(n => afLocal(n)).filter(Boolean)); return afSec('My foods', afMatch(l, q), 'You have not created any foods yet. Use the Custom tab.'); }
   // All
   if (q.length < 2) {
-    const fav = afReg(afFavs().map(n => afLocal(n)).filter(Boolean)).slice(0, 8), rec = afReg(afRecent(10));
-    return `${fav.length ? afSec('Favorites', fav) : ''}${afSec('Recent', rec, 'Search above to find a food in your list, USDA FoodData Central or Open Food Facts.')}<p class="muted af-hint">Type at least two letters to search USDA FoodData Central and Open Food Facts too.</p>`;
+    return `<p class="muted af-hint">Search above to find a food in your list, USDA FoodData Central or Open Food Facts. Your favorites and recent foods are in their own tabs.</p>`;
   }
   const mine = afMatch(afReg(afAllLocal()), q).slice(0, 20);
   const status = AF.busy ? '<p class="muted af-empty" role="status">Searching the food databases</p>' : AF.err ? `<p class="af-empty" role="alert">${esc(AF.err)}</p>` : '';
