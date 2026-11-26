@@ -33,6 +33,7 @@ function openPlus() {
     small('c5', 'log-weight', 'Log weight', I('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 10a4 4 0 0 1 6 0"/><path d="M12 12l2-2"/>')),
     small('c6', 'add-food', 'New food', I('<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/>')),
     small('c7', 'copy-prev', 'Copy a day', I('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'), 'data-group=""'),
+    small('c9', 'go-shop', 'Compare products', I('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>')),
     rcOk() ? small('c8', 'scan-receipt', 'Scan receipt', I('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>')) : ''
   ].join('');
   dlg.className = 'sheet';
@@ -71,6 +72,7 @@ function moreView() {
   ${sec('Your plan', [
     moreRow('#goals', '', I('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>'), 'Targets', 'Calories and macros, with a calculator'),
     moreRow('#meals', '', TABIC.meals, 'Meals', 'Go-to meals and the meal builder'),
+    moreRow('#shop', '', I('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'), 'Compare products', 'Scan, add the price, see the best value'),
     moreRow('#pantry', '', I('<path d="M5 8h14v12H5zM4 4h16v4H4zM9 12h6"/>'), 'Pantry', 'What is in the house, and meal ideas'),
     moreRow('#prices', '', TABIC.prices, 'Foods and prices', 'What each food costs, offers and merges')
   ])}

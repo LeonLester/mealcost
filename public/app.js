@@ -498,7 +498,7 @@ function updateBanner() {
 }
 const sbCollapsed = () => { try { return localStorage.getItem('mcc.sbcol') === '1'; } catch (e) { return false; } };
 function appView() {
-  const body = S.tab === 'prices' ? pricesView() : S.tab === 'week' ? progNav('week') + weekView() : S.tab === 'trends' ? progNav('trends') + trendsView() : S.tab === 'progress' ? progNav('progress') + progressView() : S.tab === 'weight' ? progNav('weight') + weightView() : S.tab === 'meals' ? mealsView() : S.tab === 'account' ? accountView() : S.tab === 'goals' ? goalsView() : S.tab === 'admin' ? adminView() : S.tab === 'more' ? moreView() : S.tab === 'pantry' ? pantryView() : S.tab === 'add' ? addView() : diaryView();
+  const body = S.tab === 'prices' ? pricesView() : S.tab === 'week' ? progNav('week') + weekView() : S.tab === 'trends' ? progNav('trends') + trendsView() : S.tab === 'progress' ? progNav('progress') + progressView() : S.tab === 'weight' ? progNav('weight') + weightView() : S.tab === 'meals' ? mealsView() : S.tab === 'account' ? accountView() : S.tab === 'goals' ? goalsView() : S.tab === 'admin' ? adminView() : S.tab === 'more' ? moreView() : S.tab === 'pantry' ? pantryView() : S.tab === 'add' ? addView() : S.tab === 'shop' ? shopView() : diaryView();
   return `
   <div class="shell${sbCollapsed() ? ' sb-collapsed' : ''}">
   <header class="topbar"><div class="wrap">
@@ -847,18 +847,26 @@ function offNutrients(n, kcal) {
   if (out.carb > 0) out.x.netcarb = Math.max(0, r1(out.carb - out.fiber));
   return out;
 }
+// Pack size in g or ml from the product data: a number, or text such as "450 g", "1 l" or "12 oz (340g)".
+function packOf(n, text) {
+  const v = Number(n); if (v > 0 && v < 20000) return Math.round(v * 10) / 10;
+  const t = String(text || '').toLowerCase(), g = /\(\s*(\d+(?:[.,]\d+)?)\s*(g|ml)\s*\)/.exec(t) || /(\d+(?:[.,]\d+)?)\s*(kg|g|ml|cl|l)\b/.exec(t);
+  if (!g) return 0;
+  const q = parseFloat(g[1].replace(',', '.')), u = g[2], x = u === 'kg' || u === 'l' ? q * 1000 : u === 'cl' ? q * 10 : q;
+  return x > 0 && x < 20000 ? Math.round(x * 10) / 10 : 0;
+}
 async function lookupBarcode(raw) {
   const code = String(raw || '').replace(/\D/g, '');
   if (code.length < 8 || code.length > 14) throw new Error('Enter the digits printed under the barcode (8 to 14 numbers).');
   try {
-    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,nutriments`, { headers: { Accept: 'application/json' } });
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,nutriments,product_quantity,quantity`, { headers: { Accept: 'application/json' } });
     if (r.ok) {
       const j = await r.json(), pr = j && j.status === 1 && j.product;
       if (pr) {
         const n = pr.nutriments || {}, kj = Number(n['energy_100g']);
         const kcal = Number.isFinite(Number(n['energy-kcal_100g'])) ? Number(n['energy-kcal_100g']) : Number.isFinite(kj) ? kj / 4.184 : 0;
         const nm = [String(pr.brands || '').split(',')[0].trim(), String(pr.product_name || '').trim()].filter(Boolean).join(' ');
-        if (nm) return Object.assign(offNutrients(n, kcal), { name: nm.slice(0, 60), source: 'Open Food Facts' });
+        if (nm) return Object.assign(offNutrients(n, kcal), { name: nm.slice(0, 60), source: 'Open Food Facts', pack: packOf(pr.product_quantity, pr.quantity) });
       }
     }
   } catch (e) { /* fall through to the second source */ }
@@ -869,7 +877,7 @@ async function lookupBarcode(raw) {
       if (f) {
         const g = id => { const x = (f.foodNutrients || []).find(y => String(y.nutrientNumber) === id); return x ? Number(x.value) || 0 : 0; };
         const nm = [String(f.brandName || f.brandOwner || '').trim(), String(f.description || '').trim()].filter(Boolean).join(' ');
-        return { name: nm.slice(0, 60), kcal: r1(g('208')), pro: r1(g('203')), carb: r1(g('205')), fat: r1(g('204')), fiber: r1(g('291')), x: {}, source: 'USDA FoodData Central' };
+        return { name: nm.slice(0, 60), kcal: r1(g('208')), pro: r1(g('203')), carb: r1(g('205')), fat: r1(g('204')), fiber: r1(g('291')), x: {}, source: 'USDA FoodData Central', pack: packOf(0, f.packageWeight) };
       }
     }
   } catch (e) { /* not found */ }
@@ -1467,7 +1475,7 @@ function weekView() {
 function render() {
   const sc0 = $('#scroller'), keep = sc0 ? sc0.scrollTop : 0;
   document.body.classList.remove('drawer-open');
-  const shell = hasData() || (S.tab === 'admin' && window.MealSync && MealSync.admin) || S.tab === 'more' || S.tab === 'add';
+  const shell = hasData() || (S.tab === 'admin' && window.MealSync && MealSync.admin) || S.tab === 'more' || S.tab === 'add' || S.tab === 'shop';
   $('#app').innerHTML = shell ? appView() : importView();
   if ($('#goalform') && typeof goalsCheck === 'function') goalsCheck();
   if (S.tab === 'add' && typeof afInit === 'function') afInit();
@@ -1476,7 +1484,7 @@ function render() {
 }
 function route() {
   const h = location.hash.replace('#', '');
-  const t = ['day', 'prices', 'week', 'trends', 'meals', 'account', 'goals', 'progress', 'weight', 'admin', 'more', 'pantry', 'add'].includes(h) ? h : 'day';
+  const t = ['day', 'prices', 'week', 'trends', 'meals', 'account', 'goals', 'progress', 'weight', 'admin', 'more', 'pantry', 'add', 'shop'].includes(h) ? h : 'day';
   const changed = t !== S.tab;
   S.tab = t;
   S.error = '';
@@ -2180,6 +2188,7 @@ document.addEventListener('click', e => {
   const a = t.dataset.act, d = t.dataset;
   if (diaryAct(a, d)) return;
   if (addAct(a, d)) return;
+  if (typeof shAct === 'function' && shAct(a, d)) return;
   switch (a) {
     case 'import': $('#file').click(); break;
     case 'add-food': openFood(); break;

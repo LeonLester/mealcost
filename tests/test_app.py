@@ -835,6 +835,24 @@ try:
         pl.evaluate("document.querySelector('#scroller').scrollTop = 800"); pl.wait_for_timeout(150)
         top_el = pl.evaluate("(() => { const r = document.querySelector('.plusdot').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + 8); return !!(e && e.closest('.plus')); })()")
         check('the + button stays above the page while it scrolls', top_el)
+        # Compare products: barcode lookup, price, ranking, and a nutrition table photo read on the device
+        import json as _json
+        _prods = {'111111111111': {'status': 1, 'product': {'product_name': 'Skyr', 'brands': 'Arla', 'product_quantity': '450', 'nutriments': {'energy-kcal_100g': 63, 'proteins_100g': 11, 'carbohydrates_100g': 4, 'fat_100g': 0.2}}},
+                  '222222222222': {'status': 1, 'product': {'product_name': 'Chicken', 'brands': '', 'quantity': '1 kg', 'nutriments': {'energy-kcal_100g': 165, 'proteins_100g': 31, 'carbohydrates_100g': 0, 'fat_100g': 3.6}}}}
+        pl.route('**/world.openfoodfacts.org/api/v2/product/*', lambda r: r.fulfill(status=200, content_type='application/json', body=_json.dumps(_prods.get(r.request.url.split('/product/')[1].split('.json')[0], {'status': 0}))))
+        pl.goto(BASE + '#shop'); pl.wait_for_selector('.sh')
+        for code, price in (('111111111111', '2.5'), ('222222222222', '6')):
+            pl.fill('#sh-bc', code); pl.click('[data-act=sh-lookup]'); pl.wait_for_selector('#sf-price')
+            if code.startswith('1'): check('pack size comes from the barcode data', pl.input_value('#sf-pack') == '450')
+            pl.fill('#sf-price', price); pl.click('[data-act=sh-save]')
+        rows_ = pl.locator('.sh-row')
+        check('compare ranks by protein per currency unit', rows_.count() == 2 and 'Chicken' in rows_.nth(0).inner_text() and '51.7' in rows_.nth(0).inner_text() and '19.8' in rows_.nth(1).inner_text(), rows_.all_inner_texts())
+        pl.click('[data-act=sh-sort][data-v=per100]'); check('price per 100 g ranks the cheapest first', 'Skyr' in pl.locator('.sh-row').nth(0).inner_text())
+        pl.set_input_files('#sh-file', os.path.join(here, 'fixtures', 'label.png'))
+        for _ in range(90):
+            if pl.locator('#sf-kcal').count(): break
+            pl.wait_for_timeout(1000)
+        check('a nutrition table photo fills the form', pl.locator('#sf-kcal').count() and pl.input_value('#sf-kcal') == '350' and pl.input_value('#sf-pro') == '14' and pl.input_value('#sf-carb') == '48' and pl.input_value('#sf-fat') == '4.5')
         check('no console errors or CSP violations', not errors and not errs2, errors + errs2)
         b.close()
 finally:
