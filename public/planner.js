@@ -5,8 +5,10 @@
 // S.plan = { slots: 4, days: { 'YYYY-MM-DD': [ { meal: 'Name', sv: 1 } | null, ... ] } }
 const PL_MAX_SLOTS = 6;
 function cleanPlan(p) {
-  const out = { slots: 4, days: {}, by: 'type', colors: {} };
+  const out = { slots: 4, days: {}, by: 'type', colors: {}, shops: {}, checked: {} };
   if (!p || typeof p !== 'object') return out;
+  if (p.shops && typeof p.shops === 'object') for (const k of Object.keys(p.shops)) if (typeof p.shops[k] === 'string' && p.shops[k].length < 30) out.shops[k] = p.shops[k];
+  if (p.checked && typeof p.checked === 'object') for (const k of Object.keys(p.checked).slice(0, 2000)) if (p.checked[k]) out.checked[k] = 1;
   if (['type', 'cost', 'protein'].includes(p.by)) out.by = p.by;
   if (p.colors && typeof p.colors === 'object') for (const k of Object.keys(p.colors)) if ((k === '' || MEAL_SLOTS.includes(k)) && /^#[0-9a-f]{6}$/i.test(p.colors[k])) out.colors[k] = p.colors[k].toLowerCase();
   const s = Math.round(Number(p.slots));
@@ -138,7 +140,7 @@ function planView() {
   <p class="lede">Put saved meals into the slots of each day and see what the month costs and gives you.</p>
   ${none ? `<div class="notice" role="note">${IC.info}<div>You have no saved meals yet. <a href="#meals">Build a meal</a> or <a href="#combos">get combo ideas</a>, then plan them here.</div></div>` : ''}
   <div class="pl-bar"><label for="pl-slots" class="sub">Meals per day</label><select class="field" id="pl-slots">${Array.from({ length: PL_MAX_SLOTS }, (_, i) => `<option value="${i + 1}"${S.plan.slots === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select>
-    <span class="grow"></span><a class="btn sm" href="#combos">Meal combo ideas</a><button type="button" class="btn sm danger" data-act="pl-clear"${s.meals || s.gone ? '' : ' disabled'}>Clear month</button></div>
+    <span class="grow"></span><a class="btn sm" href="#groceries">Grocery list</a><a class="btn sm" href="#combos">Meal combo ideas</a><button type="button" class="btn sm danger" data-act="pl-clear"${s.meals || s.gone ? '' : ' disabled'}>Clear month</button></div>
   ${plLegendHtml()}
   <section class="card pad pl-sum" aria-label="Month totals">${plSummaryHtml(ym, s)}</section>
   <div class="pl-wrap">${plGridHtml(ym, s)}</div>

@@ -405,7 +405,7 @@ function siteFooter() {
 
 /* ============ view: shell ============ */
 const LOGO = '<img class="logo" src="/logo-mark.png" width="30" height="30" alt="">';
-const TABLBL = { add: 'Add food', day: 'Diary', prices: 'Foods', progress: 'Progress', week: 'Spending', weight: 'Weight', goals: 'Daily goals', plan: 'Month plan', combos: 'Meal combos' };
+const TABLBL = { add: 'Add food', day: 'Diary', prices: 'Foods', progress: 'Progress', week: 'Spending', weight: 'Weight', goals: 'Daily goals', plan: 'Month plan', combos: 'Meal combos', groceries: 'Grocery list' };
 const NAV = [['day', 'Diary'], ['progress', 'Progress'], ['prices', 'Foods'], ['meals', 'Meals']];
 const navOf = t => ['progress', 'weight', 'week', 'trends'].includes(t) ? 'progress' : t === 'goals' ? 'day' : t;
 const tabLbl = t => TABLBL[t] || cap(t);
@@ -498,7 +498,7 @@ function updateBanner() {
 }
 const sbCollapsed = () => { try { return localStorage.getItem('mcc.sbcol') === '1'; } catch (e) { return false; } };
 function appView() {
-  const body = S.tab === 'prices' ? pricesView() : S.tab === 'week' ? progNav('week') + weekView() : S.tab === 'trends' ? progNav('trends') + trendsView() : S.tab === 'progress' ? progNav('progress') + progressView() : S.tab === 'weight' ? progNav('weight') + weightView() : S.tab === 'meals' ? mealsView() : S.tab === 'account' ? accountView() : S.tab === 'goals' ? goalsView() : S.tab === 'admin' ? adminView() : S.tab === 'more' ? moreView() : S.tab === 'pantry' ? pantryView() : S.tab === 'add' ? addView() : S.tab === 'shop' ? shopView() : S.tab === 'plan' ? planView() : S.tab === 'combos' ? combosView() : diaryView();
+  const body = S.tab === 'prices' ? pricesView() : S.tab === 'week' ? progNav('week') + weekView() : S.tab === 'trends' ? progNav('trends') + trendsView() : S.tab === 'progress' ? progNav('progress') + progressView() : S.tab === 'weight' ? progNav('weight') + weightView() : S.tab === 'meals' ? mealsView() : S.tab === 'account' ? accountView() : S.tab === 'goals' ? goalsView() : S.tab === 'admin' ? adminView() : S.tab === 'more' ? moreView() : S.tab === 'pantry' ? pantryView() : S.tab === 'add' ? addView() : S.tab === 'shop' ? shopView() : S.tab === 'plan' ? planView() : S.tab === 'combos' ? combosView() : S.tab === 'groceries' ? groceriesView() : diaryView();
   return `
   <div class="shell${sbCollapsed() ? ' sb-collapsed' : ''}">
   <header class="topbar"><div class="wrap">
@@ -1484,7 +1484,7 @@ function render() {
 }
 function route() {
   const h = location.hash.replace('#', '');
-  const t = ['day', 'prices', 'week', 'trends', 'meals', 'account', 'goals', 'progress', 'weight', 'admin', 'more', 'pantry', 'add', 'shop', 'plan', 'combos'].includes(h) ? h : 'day';
+  const t = ['day', 'prices', 'week', 'trends', 'meals', 'account', 'goals', 'progress', 'weight', 'admin', 'more', 'pantry', 'add', 'shop', 'plan', 'combos', 'groceries'].includes(h) ? h : 'day';
   const changed = t !== S.tab;
   S.tab = t;
   S.error = '';
@@ -2208,6 +2208,7 @@ document.addEventListener('click', e => {
   if (addAct(a, d)) return;
   if (typeof shAct === 'function' && shAct(a, d)) return;
   if (plAct(a, d)) return;
+  if (grAct(a)) return;
   switch (a) {
     case 'import': $('#file').click(); break;
     case 'add-food': openFood(); break;
