@@ -119,7 +119,7 @@ function plGridHtml(ym, s) {
     h += `<div class="pl-day${date === today ? ' today' : ''}" role="gridcell" data-date="${date}"><div class="pl-dh"><b>${d}</b><span class="pl-wd">${esc(dFmt(date, { weekday: 'short' }))}</span><span class="pl-dc">${day ? money(day.cost) : ''}</span></div>`;
     for (let i = 0; i < S.plan.slots; i++) {
       const x = row[i], ok = x && S.meals[x.meal], lk = ok ? plLook(x, date, s) : null;
-      h += `<button type="button" class="pl-slot${ok ? ' on' : ''}${x && !ok ? ' gone' : ''}"${lk ? ` style="${lk.style}" data-type="${esc(lk.type === undefined ? '' : lk.type)}"` : ''}${x ? ' draggable="true"' : ''} data-act="pl-slot" data-date="${date}" data-i="${i}" aria-label="${esc(plSlotName(i))} on ${esc(dMed(date))}: ${x ? esc(x.meal) : 'empty'}"><i>${esc(plSlotName(i))}${lk && lk.tag ? `<em class="pl-ty">${esc(lk.tag)}</em>` : ''}</i><span>${x ? esc(x.meal) + (x.sv !== 1 ? ` x${r2(x.sv)}` : '') : '+'}</span></button>`;
+      h += `<button type="button" class="pl-slot${ok ? ' on' : ''}${x && !ok ? ' gone' : ''}"${lk ? ` style="${lk.style}" data-type="${esc(lk.type === undefined ? '' : lk.type)}"` : ''}${x ? ' draggable="true"' : ''} data-act="pl-slot" data-date="${date}" data-i="${i}" aria-label="${esc(plSlotName(i))} on ${esc(dMed(date))}: ${x ? esc(x.meal) : 'empty'}"><i>${esc(plSlotName(i))}${lk && lk.tag && lk.tag !== plSlotName(i) ? `<em class="pl-ty">${esc(lk.tag)}</em>` : ''}</i><span>${x ? esc(x.meal) + (x.sv !== 1 ? ` x${r2(x.sv)}` : '') : '+'}</span></button>`;
     }
     h += '</div>';
   }

@@ -1,0 +1,1 @@
+What did that meal actually cost? Meal cost is a free food diary that records what you paid, so every meal, day and month has a price. Fix a price in place, plan the whole month on a calendar, and get the grocery list with the pantry already taken off. It runs in your browser and your data stays there: mealcost.coachleonidas.com

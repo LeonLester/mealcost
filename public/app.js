@@ -272,7 +272,11 @@ function calc(e, pi) {
 function costOf(e, useOverride = true) {
   if (e.q) return { cost: 0, quick: true };
   if (S.recipes[e.name]) return recipeEntryCost(e, useOverride);
-  const pi = priceInfo(e.name, e.date, useOverride);
+  let pi = priceInfo(e.name, e.date, useOverride);
+  if (useOverride && e.pp != null && Number.isFinite(Number(e.pp)) && S.prices[e.name]) { // a price set for this one entry in the diary
+    const p = S.prices[e.name];
+    pi = { price: Number(e.pp), basis: p.basis, gpu: Number(p.gpu) || 0, offer: true, base: p.price === '' || p.price == null ? null : Number(p.price) };
+  }
   if (!pi) return { cost: null, why: 'noprice' };
   const c = calc(e, pi);
   if (c == null) return { cost: null, why: 'needgpu' };
@@ -2250,6 +2254,7 @@ document.addEventListener('click', e => {
     case 'prev-day': { const i = IDX.dates.indexOf(S.day); if (i > 0) { S.day = IDX.dates[i - 1]; render(); } break; }
     case 'next-day': { const i = IDX.dates.indexOf(S.day); if (i < IDX.dates.length - 1) { S.day = IDX.dates[i + 1]; render(); } break; }
     case 'offer': openOffer(d.date, d.name, d.id); break;
+    case 'line-price': openLinePrice(Number(d.i)); break;
     case 'del-offer': if (S.overrides[d.date]) { delete S.overrides[d.date][d.name]; if (!Object.keys(S.overrides[d.date]).length) delete S.overrides[d.date]; saveAll(); render(); toast('Offer removed'); } break;
     case 'dlg-del': {
       if (d.id) { S.ranges = S.ranges.filter(r => r.id !== d.id); indexRanges(); }

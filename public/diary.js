@@ -75,12 +75,12 @@ function dzItem(e, day, g, li) {
     const lbl = { needgpu: 'Add grams per item', recipe: 'Price the ingredients', needyield: 'Set recipe weight' }[c.why] || 'Set price';
     cell = `<button class="setprice" data-act="${rec ? 'edit-recipe' : 'goto-price'}" data-name="${en}">${lbl}</button>`;
   } else {
-    const tag = c.offer ? '<span class="offer-tag">Offer</span>' : '';
+    const tag = c.offer ? `<span class="offer-tag">${e.pp != null ? 'Custom' : 'Offer'}</span>` : '';
     cell = rec
       ? `<button class="costbtn" data-act="edit-recipe" data-name="${en}" aria-label="Edit the recipe ${en}">${tag}<span>${money(c.cost)}</span></button>`
-      : `<button class="costbtn" data-act="offer" data-date="${day}" data-name="${en}" aria-label="Change the price of ${en} for this day">${tag}<span>${money(c.cost)}</span></button>`;
-    if (!rec && c.offer && c.pi.base != null) note = `<div class="note">${money(c.pi.price)} per ${esc(basisText(c.pi.basis, e.name))} today, usually ${money(c.pi.base)}</div>`;
-    else if (!rec && c.offer) note = `<div class="note">${money(c.pi.price)} per ${esc(basisText(c.pi.basis, e.name))} today</div>`;
+      : `<button class="costbtn" data-act="line-price" data-i="${ei}" aria-label="Change the price of ${en}">${tag}<span>${money(c.cost)}</span></button>`;
+    if (!rec && c.offer && c.pi.base != null) note = `<div class="note">${money(c.pi.price)} per ${esc(basisText(c.pi.basis, e.name))} ${e.pp != null ? 'for this entry' : 'today'}, usually ${money(c.pi.base)}</div>`;
+    else if (!rec && c.offer) note = `<div class="note">${money(c.pi.price)} per ${esc(basisText(c.pi.basis, e.name))} ${e.pp != null ? 'for this entry' : 'today'}</div>`;
   }
   const key = `${day}|${g}|${li}`, open = !!rec && S.open.has(key);
   let subs = '';
@@ -612,4 +612,67 @@ function openSaveMeal(date, group) {
     saveAll(); dlg.close(); render(); toast(`Saved "${name}" on the Meals page`);
   });
   dlg.showModal(); $('#smn').select();
+}
+
+/* Change the price of one logged food from the diary: for this entry only, for the food on this day, or from this day onwards. */
+function openLinePrice(ei) {
+  const e = S.entries[ei], p = e && S.prices[e.name]; if (!e || !p) return;
+  const dlg = $('#dlg'); dlg.classList.remove('wide');
+  const pi = priceInfo(e.name, e.date), bt = basisText(p.basis, e.name), base = p.price !== '' && p.price != null ? Number(p.price) : null;
+  const rg = rangeFor(e.name, e.date), dayOv = S.overrides[e.date] ? S.overrides[e.date][e.name] : null;
+  const cur = e.pp != null ? e.pp : pi ? pi.price : '', c0 = costOf(e);
+  const amt = `${qtyFmt(e.qty)} ${e.unit}`;
+  const scope = (v, title, sub, on) => `<label class="lp-opt"><input type="radio" name="lp-scope" value="${v}"${on ? ' checked' : ''}><span><b>${title}</b><span class="sub">${sub}</span></span></label>`;
+  const removes = [
+    e.pp != null ? '<button type="button" class="btn link" data-lp="entry" style="min-height:0">Remove the price for this entry</button>' : '',
+    dayOv != null ? '<button type="button" class="btn link" data-lp="day" style="min-height:0">Remove the price for this day</button>' : '',
+    rg ? `<button type="button" class="btn link" data-lp="range" style="min-height:0">Remove the price period${rg.from ? ' from ' + esc(dMed(rg.from)) : ''}</button>` : ''
+  ].filter(Boolean).join('');
+  dlg.innerHTML = `<form id="lpform" method="dialog">
+    <h2 id="dlg-title" style="font-size:20px">Price of ${esc(e.name)}</h2>
+    <p class="muted" style="font-size:14px">${esc(amt)} on ${esc(dMed(e.date))}${c0.cost != null ? `, now ${money(c0.cost)}` : ''}.${base != null ? ` Your standard price is ${money(base)} per ${esc(bt)}.` : ''}</p>
+    <div><label for="lp-price">Price per ${esc(bt)}</label><div class="money-in wide"><span>${esc(currencySymbol())}</span><input id="lp-price" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" value="${cur === '' ? '' : esc(String(cur))}"></div><div class="sub" id="lp-prev" style="margin-top:6px" aria-live="polite"></div></div>
+    <fieldset class="lp-scope"><legend class="sub">Apply it to</legend>
+      ${scope('entry', 'Only this entry', `Just the ${esc(amt)} in ${esc(e.group || 'this meal')}`, true)}
+      ${scope('day', `${esc(e.name)} on this day`, `Every entry of it on ${esc(dMed(e.date))}`, false)}
+      ${scope('from', `From ${esc(dMed(e.date))} onwards`, 'Until you set another price for it', false)}
+    </fieldset>
+    <div id="lperr" class="sub" style="color:var(--offer-ink)" role="alert"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="submit" class="btn primary" style="flex:1">Save price</button><button type="button" class="btn" data-act="close-dlg">Cancel</button></div>
+    ${removes ? `<div class="lp-rm">${removes}</div>` : ''}
+    <button type="button" class="btn link" data-act="offer" data-date="${esc(e.date)}" data-name="${esc(e.name)}" style="min-height:0">More price options</button>
+  </form>`;
+  const prev = () => {
+    const v = num($('#lp-price').value), el = $('#lp-prev');
+    if (!(v >= 0) || $('#lp-price').value.trim() === '') { el.textContent = ''; return; }
+    const t = calc(e, { price: v, basis: p.basis, gpu: Number(p.gpu) || 0 });
+    el.textContent = t == null ? 'Add grams per item on Foods to price this entry.' : `This entry would cost ${money(r2(t))}${c0.cost != null ? ` (now ${money(c0.cost)})` : ''}.`;
+  };
+  $('#lp-price').addEventListener('input', prev); prev();
+  $('#lpform').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-lp]'); if (!b) return;
+    if (b.dataset.lp === 'entry') delete e.pp;
+    else if (b.dataset.lp === 'day') { delete S.overrides[e.date][e.name]; if (!Object.keys(S.overrides[e.date]).length) delete S.overrides[e.date]; }
+    else if (rg) S.ranges = S.ranges.filter(r => r.id !== rg.id);
+    indexRanges(); saveEntries(); saveAll(); dlg.close(); render(); toast('Price removed');
+  });
+  $('#lpform').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const raw = $('#lp-price').value.trim().replace(',', '.'), v = Number(raw), sc = ($('#lpform input[name=lp-scope]:checked') || {}).value || 'entry';
+    if (raw === '' || !Number.isFinite(v) || v < 0) { $('#lperr').textContent = 'Enter a price, for example 4.50.'; $('#lp-price').focus(); return; }
+    if (sc === 'entry') e.pp = v;
+    else {
+      delete e.pp;
+      if (sc === 'day') (S.overrides[e.date] = S.overrides[e.date] || NP())[e.name] = v;
+      else {
+        if (S.overrides[e.date] && S.overrides[e.date][e.name] != null) delete S.overrides[e.date][e.name];
+        S.ranges = S.ranges.filter(r => !(r.name === e.name && r.from === e.date && !r.to));
+        S.ranges.push({ id: Math.random().toString(36).slice(2, 9), name: e.name, from: e.date, to: '', price: v });
+      }
+    }
+    indexRanges(); saveEntries(); saveAll(); dlg.close(); render();
+    toast(sc === 'entry' ? 'Price saved for this entry' : sc === 'day' ? `Price saved for ${dMed(e.date)}` : `Price saved from ${dMed(e.date)} onwards`);
+  });
+  if (!dlg.open) dlg.showModal();
+  $('#lp-price').select();
 }

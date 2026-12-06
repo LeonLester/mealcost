@@ -1,0 +1,83 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="../../public/fonts/fonts.css">
+<style>
+html,body{margin:0;background:#F7F4EE;width:1920px;height:1080px;overflow:hidden;font-family:'IBM Plex Sans',system-ui,sans-serif;color:#1F1B16}
+#v{position:relative;width:1920px;height:1080px;overflow:hidden;background:#F7F4EE}
+.sc{position:absolute;inset:0;opacity:0;display:none}
+.h{position:absolute;left:120px;top:62px;font-weight:600;font-size:76px;letter-spacing:-.02em;line-height:1.05;white-space:nowrap}
+.s{position:absolute;left:122px;top:158px;font-size:36px;color:#5E554A;white-space:nowrap}
+.win{position:absolute;left:240px;top:250px;width:1440px;height:810px;border-radius:16px 16px 0 0;overflow:hidden;background:#FDFBF7;box-shadow:0 0 0 1px #D9D2C4,0 30px 80px rgba(31,27,22,.18)}
+.st{position:absolute;left:0;top:0;width:1500px;transform-origin:0 0}
+.st img{display:block;width:1500px}
+.ring{position:absolute;border:4px solid #2F5D3A;border-radius:14px;background:rgba(47,93,58,.10);box-shadow:0 0 0 6px rgba(47,93,58,.12);opacity:0;transform-origin:center}
+.big{position:absolute;left:120px;font-weight:600;font-size:132px;letter-spacing:-.03em;line-height:1.05;white-space:nowrap}
+.w{display:inline-block;opacity:0}
+.pill{position:absolute;background:#2F5D3A;color:#fff;font-weight:600;border-radius:60px;white-space:nowrap}
+</style></head><body>
+<div id="v">
+ <div class="sc" id="s0">
+  <div class="big" style="top:300px"><span class="w">What</span> <span class="w">did</span> <span class="w">that</span> <span class="w">meal</span></div>
+  <div class="big" style="top:445px"><span class="w">actually</span> <span class="w" style="color:#2F5D3A">cost?</span></div>
+  <div class="pill" id="badge" style="left:1210px;top:640px;font-size:92px;padding:18px 54px;opacity:0">€1.83</div>
+  <div id="badgeL" style="position:absolute;left:1226px;top:812px;font-size:34px;color:#5E554A;opacity:0">Breakfast, priced</div>
+ </div>
+ <div class="sc" id="s1"><div class="h">Every meal, priced.</div><div class="s">See what each food, meal and day costs.</div>
+  <div class="win"><div class="st" id="st1"><img src="shots/diary.png">
+   <div class="ring" id="r1a" style="left:922px;top:162px;width:96px;height:38px"></div>
+   <div class="ring" id="r1b" style="left:920px;top:488px;width:96px;height:38px"></div>
+   <div class="ring" id="r1c" style="left:1056px;top:308px;width:206px;height:48px"></div></div></div></div>
+ <div class="sc" id="s2"><div class="h">Fix any price, right there.</div><div class="s">One entry, one day, or from now on.</div>
+  <div class="win"><div class="st" id="st2"><img src="shots/price.png">
+   <div class="ring" id="r2" style="left:553px;top:361px;width:393px;height:63px"></div></div></div></div>
+ <div class="sc" id="s3"><div class="h">Plan the whole month.</div><div class="s">See the bill before you shop.</div>
+  <div class="win"><div class="st" id="st3"><img id="planimg" src="shots/plan0.png"></div></div></div>
+ <div class="sc" id="s4"><div class="h">Then, the shopping list.</div><div class="s">With what the pantry already covers taken off.</div>
+  <div class="win"><div class="st" id="st4"><img id="grocimg" src="shots/groc0.png">
+   <div class="ring" id="r4" style="left:866px;top:218px;width:196px;height:90px"></div></div></div></div>
+ <div class="sc" id="s5">
+  <img id="logo" src="logo-mark.png" style="position:absolute;left:810px;top:230px;width:300px;height:300px;border-radius:64px;opacity:0">
+  <div id="o1" style="position:absolute;left:0;width:1920px;top:560px;text-align:center;font-weight:600;font-size:120px;letter-spacing:-.03em;opacity:0">Meal cost</div>
+  <div id="o2" style="position:absolute;left:0;width:1920px;top:710px;text-align:center;font-size:44px;color:#5E554A;opacity:0">Free. Private. Runs in your browser.</div>
+  <div class="pill" id="o3" style="left:640px;width:640px;text-align:center;top:810px;font-size:40px;padding:20px 0;opacity:0">mealcost.coachleonidas.com</div>
+ </div>
+</div>
+<script>
+const K = 1440/1500, clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), ramp=(t,a,b)=>clamp((t-a)/(b-a),0,1);
+const eo = x=>1-Math.pow(1-x,3), eio = x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2, back=x=>{const c=1.7;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const SC = [[0,3],[3,7],[7,11],[11,15],[15,18],[18,21]];
+const el = id => document.getElementById(id);
+function env(s,t){ const [a,b]=SC[s]; if(t<a||t>=b) return null; const lt=t-a; return Math.min(eo(ramp(lt,0,.3)), 1-ramp(t,b-.2,b)); }
+function cam(st, fx, fy, z, pan){ st.style.transform=`translate(${fx*K*(1-z)}px,${fy*K*(1-z)+pan}px) scale(${K*z})`; }
+function ring(r, t, a, b){ const p=ramp(t,a,b); r.style.opacity=p; r.style.transform=`scale(${1+0.06*(1-eo(p))})`; }
+function render(t){
+  for(let s=0;s<6;s++){ const e=env(s,t), n=el('s'+s); if(e===null){n.style.display='none';continue;} n.style.display='block'; n.style.opacity=e; }
+  // hook
+  { const ws=[...document.querySelectorAll('#s0 .w')], ts=[.15,.3,.45,.6,.95,1.3];
+    ws.forEach((w,i)=>{ const p=eo(ramp(t,ts[i],ts[i]+.35)); w.style.opacity=p; w.style.transform=`translateY(${(1-p)*40}px)`; });
+    const b=ramp(t,1.8,2.15); el('badge').style.opacity=b; el('badge').style.transform=`rotate(-4deg) scale(${back(b)})`; el('badgeL').style.opacity=ramp(t,2.1,2.4); }
+  // diary
+  { const lt=t-3, z=1+0.12*eio(ramp(t,3.3,7)); cam(el('st1'),1000,300,z,0); ring(el('r1a'),t,4.2,4.5); ring(el('r1b'),t,4.9,5.2); ring(el('r1c'),t,5.6,5.9);
+    el('s1').querySelector('.win').style.transform=`translateY(${(1-eo(ramp(t,3,3.45)))*60}px)`; }
+  // price
+  { const z=1+0.2*eio(ramp(t,7.3,10.8)); cam(el('st2'),750,420,z,0);
+    const idx=clamp(Math.floor((t-8)/0.9),0,2), prev=clamp(Math.floor((t-8)/0.9)-1,0,2), m=eio(ramp((t-8)%0.9,0,.35));
+    const y=361+77*(t<8?0:(t<8.9?0:prev+(idx-prev)*m)); const r=el('r2'); r.style.top=y+'px'; r.style.opacity=ramp(t,7.7,8.0);
+    el('s2').querySelector('.win').style.transform=`translateY(${(1-eo(ramp(t,7,7.45)))*60}px)`; }
+  // plan
+  { const steps=[11,11.5,12,12.5,13,13.5,14]; let k=0; steps.forEach((s,i)=>{ if(t>=s) k=i; }); const f='shots/plan'+k+'.png'; const im=el('planimg'); if(!im.src.endsWith(f)) im.src=f;
+    cam(el('st3'),750,0,1,-200*eio(ramp(t,11.2,15)));
+    el('s3').querySelector('.win').style.transform=`translateY(${(1-eo(ramp(t,11,11.45)))*60}px)`; }
+  // grocery
+  { const f=t>=16.5?'shots/groc1.png':'shots/groc0.png'; const im=el('grocimg'); if(!im.src.endsWith(f)) im.src=f;
+    cam(el('st4'),750,0,1,-90*eio(ramp(t,15.2,18))); ring(el('r4'),t,15.9,16.2);
+    el('s4').querySelector('.win').style.transform=`translateY(${(1-eo(ramp(t,15,15.45)))*60}px)`; }
+  // outro
+  { const a=eo(ramp(t,18.1,18.6)); el('logo').style.opacity=a; el('logo').style.transform=`scale(${.85+.15*back(ramp(t,18.1,18.7))})`;
+    const p1=eo(ramp(t,18.5,18.9)); el('o1').style.opacity=p1; el('o1').style.transform=`translateY(${(1-p1)*30}px)`;
+    const p2=eo(ramp(t,19,19.4)); el('o2').style.opacity=p2; el('o2').style.transform=`translateY(${(1-p2)*24}px)`;
+    const p3=ramp(t,19.5,19.9); el('o3').style.opacity=p3; el('o3').style.transform=`scale(${back(p3)})`; }
+}
+window.ready = Promise.all([document.fonts.ready, ...[...document.images].map(i=>i.decode()), ...[0,1,2,3,4,5,6].map(i=>{const m=new Image();m.src='shots/plan'+i+'.png';return m.decode()}), (()=>{const m=new Image();m.src='shots/groc1.png';return m.decode()})()]);
+render(0);
+</script></body></html>

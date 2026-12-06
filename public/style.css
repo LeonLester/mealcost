@@ -1386,3 +1386,11 @@ summary.dz-dots::-webkit-details-marker{display:none}
   .gr-sec{break-inside:avoid;border-color:#999}
   .gr-used{display:none}
 }
+
+/* diary price dialog */
+.lp-scope{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
+.lp-opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:6px;cursor:pointer}
+.lp-opt:has(input:checked){border-color:var(--brand);background:var(--note)}
+.lp-opt input{margin-top:4px;accent-color:var(--brand)}
+.lp-opt span{display:flex;flex-direction:column}
+.lp-rm{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
