@@ -356,7 +356,7 @@ function importView() {
     ${S.error ? `<div class="notice error" role="alert">${IC.info}<div>${esc(S.error)}</div></div>` : ''}
     <div class="hero">
       <div style="flex:1 1 520px">
-        <h1 id="h1" tabindex="-1">A food diary that knows what you paid.</h1>
+        <h1 id="h1" tabindex="-1">A food diary that records what you paid.</h1>
         <p class="lede" style="font-size:18px;line-height:1.5">Log your meals, add grocery prices once, and see what every day costs.</p>
         <ul class="caps">
           <li>Log foods by hand, by barcode, or from Cronometer</li>
@@ -1797,7 +1797,8 @@ function mealFromDraft() {
   return { servings: num(d.servings) > 0 ? num(d.servings) : 1, slot: MEAL_SLOTS.includes(d.slot) ? d.slot : '', items: d.items.map(i => ({ name: canon(i.name.trim()), qty: num(i.qty), unit: i.unit })).filter(i => i.name && i.qty > 0 && IDX.meta.has(i.name)) };
 }
 const WHY = { noprice: 'No price yet.', needgpu: 'Needs grams per item on the Foods tab.', recipe: 'A recipe ingredient has no price.', needyield: 'The recipe needs a total weight.' };
-function rowInfo(it, date) {
+function mealTot(date) { const s = mealStats(mealFromDraft(), date); return { cost: s.cost, n: s.parts.length - s.noPrice }; }
+function rowInfo(it, date, tot) {
   const name = canon(String(it.name || '').trim()), q = num(it.qty);
   if (!name && !q) return '';
   if (!name) return 'Choose a food or recipe.';
@@ -1805,28 +1806,41 @@ function rowInfo(it, date) {
   if (!(q > 0)) return 'Enter an amount.';
   const c = costOf(ingEntry({ ...it, name, qty: q }, date)), o = perUnit(name, it.unit === 'item' ? 'item' : 'g');
   const bits = [];
-  if (c.cost != null) bits.push(money(c.cost));
+  let bar = '';
+  if (c.cost != null) {
+    bits.push(money(c.cost));
+    if (tot && tot.n > 1 && tot.cost > 0) { const sh = Math.round(c.cost / tot.cost * 100); bits.push(`${sh}% of the cost`); bar = `<i class="cbar" aria-hidden="true"><b style="width:${Math.min(100, Math.max(2, sh))}%"></b></i>`; }
+  }
   else bits.push(`${esc(WHY[c.why] || 'No price yet.')}${c.why === 'noprice' || c.why === 'needgpu' || c.why === 'recipe' ? ` <button type="button" class="btn link" data-act="goto-price" data-name="${esc(name)}">Set price</button>` : ''}`);
   if (o) bits.push(`${n0(o.k * q)} kcal`, `${nf1.format(o.p * q)} g protein`); else bits.push('nutrition unknown');
-  return bits.join(', ');
+  return bits.join(', ') + bar;
 }
-function mealRowHtml(it, i, date) {
-  return `<div class="mitem"><div class="mrow"><input class="field" data-m="name" list="mlist" aria-label="Ingredient ${i + 1}" placeholder="Food or recipe" autocomplete="off" value="${esc(it.name)}"><input class="field" data-m="qty" inputmode="decimal" aria-label="Amount of ingredient ${i + 1}" placeholder="Amount" value="${esc(it.qty)}"><select class="field" data-m="unit" aria-label="Unit of ingredient ${i + 1}">${['g', 'ml', 'item'].map(u => `<option value="${u}"${it.unit === u ? ' selected' : ''}>${u}</option>`).join('')}</select><button type="button" class="btn link" data-act="meal-del-row" data-i="${i}" aria-label="Remove ingredient ${i + 1}">Remove</button></div><div class="sub mi">${rowInfo(it, date)}</div></div>`;
+function mealRowHtml(it, i, date, tot) {
+  return `<div class="mitem"><div class="mrow"><input class="field" data-m="name" list="mlist" aria-label="Ingredient ${i + 1}" placeholder="Food or recipe" autocomplete="off" value="${esc(it.name)}"><input class="field" data-m="qty" inputmode="decimal" aria-label="Amount of ingredient ${i + 1}" placeholder="Amount" value="${esc(it.qty)}"><select class="field" data-m="unit" aria-label="Unit of ingredient ${i + 1}">${['g', 'ml', 'item'].map(u => `<option value="${u}"${it.unit === u ? ' selected' : ''}>${u}</option>`).join('')}</select><button type="button" class="btn link" data-act="meal-del-row" data-i="${i}" aria-label="Remove ingredient ${i + 1}">Remove</button></div><div class="sub mi">${rowInfo(it, date, tot)}</div></div>`;
+}
+function macroBarHtml(t) {
+  const parts = [['pro', 'Protein', t.p * 4], ['carb', 'Carbs', t.c * 4], ['fat', 'Fat', t.f * 9]], sum = parts.reduce((s, x) => s + x[2], 0);
+  if (!(sum > 0)) return '';
+  const pc = parts.map(x => Math.round(x[2] / sum * 100)), label = parts.map((x, i) => `${x[1]} ${pc[i]}%`).join(', ');
+  return `<div class="mbar" role="img" aria-label="Share of calories: ${label}">${parts.map((x, i) => `<i style="flex-grow:${x[2]};background:var(--m-${x[0]})"></i>`).join('')}</div>
+    <div class="mleg">${parts.map((x, i) => `<span><i style="background:var(--m-${x[0]})"></i>${x[1]} ${pc[i]}%</span>`).join('')}<span class="muted">of calories</span></div>`;
 }
 function mealTotalsHtml(m, date) {
   if (!m.items.length) return '<p class="muted">Add an ingredient with an amount to see what the meal costs.</p>';
   const t = mealStats(m, date), sv = t.sv, budget = S.budget > 0 ? S.budget : null;
   const rows = [['Cost', money(t.cost), money(t.cost / sv)], ['Calories', `${n0(t.k)} kcal`, `${n0(t.k / sv)} kcal`], ['Protein', `${nf1.format(t.p)} g`, `${nf1.format(t.p / sv)} g`], ['Carbs', `${nf1.format(t.c)} g`, `${nf1.format(t.c / sv)} g`], ['Fat', `${nf1.format(t.f)} g`, `${nf1.format(t.f / sv)} g`], ['Fiber', `${nf1.format(t.b)} g`, `${nf1.format(t.b / sv)} g`]];
+  const one = sv === 1, cols = one ? 1 : 2, unit = [];
+  if (t.p > 0 && t.cost > 0) unit.push(['Cost per 100 g protein', money(t.cost / (t.p / 100))]);
+  if (t.k > 0 && t.cost > 0) unit.push(['Cost per 1,000 kcal', money(t.cost / (t.k / 1000))]);
   const extra = [];
-  if (t.p > 0 && t.cost > 0) extra.push(`${money(t.cost / (t.p / 100))} per 100 g protein`);
-  if (t.k > 0 && t.cost > 0) extra.push(`${money(t.cost / (t.k / 1000))} per 1,000 kcal`);
   if (budget && t.cost > 0) extra.push(`${n0(t.cost / sv / budget * 100)}% of your daily budget per serving`);
   return `${t.noPrice ? '' : `<div class="pricetag sm"><span class="n">${esc(money(t.cost / sv))}</span><span class="l">${sv === 1 ? 'for the meal' : 'per serving'}</span></div>`}
     ${t.noPrice ? `<p class="sub" style="color:var(--offer-ink)">${t.noPrice} ${t.noPrice === 1 ? 'ingredient has' : 'ingredients have'} no price, so the cost below is not complete.</p>` : ''}
     ${t.noNut ? `<p class="sub">${t.noNut} ${t.noNut === 1 ? 'ingredient has' : 'ingredients have'} no nutrition data, so the totals are not complete.</p>` : ''}
-    <table class="mtab"><thead><tr><th scope="col"><span class="vh">Nutrient</span></th><th scope="col">Whole meal</th><th scope="col">Per serving</th></tr></thead><tbody>${rows.map(r => `<tr><th scope="row">${r[0]}</th><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody></table>
-    ${extra.length ? `<p class="sub" style="margin-top:10px">${extra.map(esc).join('<br>')}</p>` : ''}
-    <p class="sub" style="margin-top:10px">Prices as of ${esc(dMed(date))}.</p>`;
+    ${macroBarHtml(t)}
+    <table class="mtab"><thead><tr><th scope="col"><span class="vh">Nutrient</span></th>${one ? '<th scope="col">Meal</th>' : '<th scope="col">Whole meal</th><th scope="col">Per serving</th>'}</tr></thead><tbody>${rows.map(r => `<tr><th scope="row">${r[0]}</th><td>${esc(r[1])}</td>${one ? '' : `<td>${esc(r[2])}</td>`}</tr>`).join('')}${unit.map((r, i) => `<tr${i === 0 ? ' class="grp"' : ''}><th scope="row">${r[0]}</th><td colspan="${cols}">${esc(r[1])}</td></tr>`).join('')}</tbody></table>
+    ${extra.length ? `<p class="sub" style="margin-top:8px">${extra.map(esc).join('<br>')}</p>` : ''}
+    <p class="sub" style="margin-top:8px">Prices as of ${esc(dMed(date))}</p>`;
 }
 function mealListHtml(date) {
   const names = Object.keys(S.meals).sort((a, b) => a.localeCompare(b));
@@ -1866,15 +1880,15 @@ function mealFormHtml(d, date) {
     <form id="mform" class="card pad main2" style="flex:2 1 560px" novalidate>
       <h2 style="font-size:17px">${d.orig ? `Editing ${esc(d.orig)}` : 'New meal'}</h2>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">
-        <div style="flex:2 1 200px"><label for="mn">Meal name</label><input class="field" style="width:100%" id="mn" autocomplete="off" placeholder="For example, Chicken rice bowl" value="${esc(d.name)}"></div>
+        <div style="flex:2 1 200px"><label for="mn">Meal name</label><input class="field" style="width:100%" id="mn" autocomplete="off" placeholder="Chicken rice bowl" value="${esc(d.name)}"></div>
         <div style="flex:1 1 110px"><label for="ms">Servings</label><input class="field" style="width:100%" id="ms" inputmode="decimal" value="${esc(d.servings)}"></div>
         <div style="flex:1 1 150px"><label for="mslot">My go-to for</label><select class="field" style="width:100%" id="mslot"><option value="">Not a go-to</option>${MEAL_SLOTS.map(x => `<option${d.slot === x ? ' selected' : ''}>${x}</option>`).join('')}</select></div>
         <div style="flex:1 1 150px"><label for="mdate">Prices as of</label><input class="field" style="width:100%" type="date" id="mdate" value="${esc(date)}"></div>
       </div>
-      <div id="mrows" style="margin-top:16px">${d.items.map((it, i) => mealRowHtml(it, i, date)).join('')}</div>
+      <div id="mrows" style="margin-top:16px">${(tot => d.items.map((it, i) => mealRowHtml(it, i, date, tot)).join(''))(mealTot(date))}</div>
       <div><button type="button" class="btn sm" data-act="meal-add">Add ingredient</button></div>
       <div id="merr" class="sub" style="color:var(--offer-ink);margin-top:10px" role="alert"></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button type="submit" class="btn primary" style="flex:1 1 160px">Save meal</button><button type="button" class="btn" data-act="meal-new">${d.orig ? 'New meal' : 'Clear'}</button><button type="button" class="btn" data-act="meal-close">Close</button></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button type="submit" class="btn primary">Save meal</button><button type="button" class="btn" data-act="meal-new">${d.orig ? 'New meal' : 'Clear'}</button><button type="button" class="btn" data-act="meal-close">Close</button></div>
     </form>
     <div class="side"><div class="card pad" id="mtot" aria-live="polite">${mealTotalsHtml(mealFromDraft(), date)}</div></div>
   </div>`;
@@ -1884,21 +1898,22 @@ function mealsView() {
   const d = MB.draft, date = mealDate();
   const foods = [...IDX.meta.keys()].sort((a, b) => a.localeCompare(b));
   const open = MB.open || d.orig || d.items.some(i => i.name.trim());
-  return `
+  return `<div class="mb">
   <h1 class="h1" id="h1" tabindex="-1">Meal builder</h1>
-  <p class="lede">Pick foods and recipes, set amounts, and see what a meal costs and what is in it. The cost is always worked out from your current prices.</p>
+  <p class="lede">Pick foods and recipes, set amounts, and see what the meal costs and contains. Costs use the prices on the date you choose.</p>
   <datalist id="mlist">${foods.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
   ${open ? mealFormHtml(d, date) : `<div style="margin-top:20px"><button type="button" class="btn primary" data-act="meal-open" aria-expanded="false">New meal</button></div>`}
   <h2 style="font-size:18px;margin-top:32px">Saved meals</h2>
   <div id="mcmp">${mealCompareHtml(date)}</div>
-  <div id="mlist2" class="mlist">${mealListHtml(date)}</div>`;
+  <div id="mlist2" class="mlist">${mealListHtml(date)}</div></div>`;
 }
 function mealRefresh(all) {
   if (!MB.draft || !$('#mform')) return;
   const date = mealDate(), m = mealFromDraft();
   $('#mtot').innerHTML = mealTotalsHtml(m, date);
   const infos = document.querySelectorAll('#mform .mi');
-  MB.draft.items.forEach((it, i) => { if (infos[i]) infos[i].innerHTML = rowInfo(it, date); });
+  const tot = mealTot(date);
+  MB.draft.items.forEach((it, i) => { if (infos[i]) infos[i].innerHTML = rowInfo(it, date, tot); });
   if (all) { $('#mcmp').innerHTML = mealCompareHtml(date); $('#mlist2').innerHTML = mealListHtml(date); }
 }
 function saveMeal() {

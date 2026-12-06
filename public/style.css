@@ -1,11 +1,11 @@
 :root{
-  --paper:#FFFFFF; --card:#F3F4F6; --ink:#15171A; --muted:#62666D;
-  --line:#DEE0E4; --line2:#E9EAED; --field:#B6B9BF; --pop:#FFFFFF; --pop-line:#B6B9BF; --pop-hover:#EEF0F2;
+  --paper:#F7F4EE; --card:#FDFBF7; --ink:#1F1B16; --muted:#5E554A;
+  --line:#E6E1D8; --line2:#EEEAE2; --field:#BFB7A8; --pop:#FDFBF7; --pop-line:#BFB7A8; --pop-hover:#F1ECE2;
   --brand:#1F3A68; --brand-dark:#16294C; --brand-ink:#1F3A68; --bar:#C9D3E6;
   --tag:#9DB3DA; --offer:#C8102E; --offer-ink:#A30D26; --note:#E6ECF7;
   --display:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
   --body:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
-  --on-ink:#fff; --on-brand:#FFFFFF; --dropover:#ECEEF2; --card-shadow:none;
+  --on-ink:#fff; --on-brand:#FFFFFF; --dropover:#EFE9DF; --card-shadow:none;
   color-scheme:light;
 }
 *{box-sizing:border-box}
@@ -645,7 +645,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto}
 .tag{font-size:11px;color:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:0 5px;margin-left:6px;white-space:nowrap}
 
 /* ===== Diary and Goals ===== */
-:root{--m-kcal:#1F3A68; --m-pro:#C2703D; --m-carb:#2A9D8F; --m-fat:#8A5FA8; --m-fib:#6BA34A; --m-lim:#1F3A68; --m-cost:#15171A; --track:#E3E5E9}
+:root{--m-kcal:#1F3A68; --m-pro:#C2703D; --m-carb:#2A9D8F; --m-fat:#8A5FA8; --m-fib:#6BA34A; --m-lim:#1F3A68; --m-cost:#15171A; --track:#E6E0D3}
 :root[data-theme=dark]{--m-kcal:#6F93D2; --m-pro:#E39A6B; --m-carb:#4FC3B0; --m-fat:#B994D6; --m-fib:#8CC66B; --m-lim:#6F93D2; --m-cost:#EEF0F3; --track:#2D3137}
 @media (prefers-color-scheme:dark){:root:not([data-theme]){--m-kcal:#6F93D2; --m-pro:#E39A6B; --m-carb:#4FC3B0; --m-fat:#B994D6; --m-fib:#8CC66B; --m-lim:#6F93D2; --m-cost:#EEF0F3; --track:#2D3137}}
 .dz-head{justify-content:space-between;align-items:flex-end}
@@ -1207,9 +1207,9 @@ summary.dz-dots::-webkit-details-marker{display:none}
 .dz-mnut tbody th[scope=row],.dz-mnut tbody td{padding:5px 8px;height:auto}
 
 /* Cronometer-style panels: every area sits in its own bordered box */
-.dz-meal,.dz-meal:last-of-type{border:1px solid var(--line);border-radius:8px;background:var(--paper);padding:12px 14px 10px;margin-top:14px}
+.dz-meal,.dz-meal:last-of-type{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:12px 14px 10px;margin-top:14px}
 .dz-meal:first-child{margin-top:0}
-.af-res{border:1px solid var(--line);border-radius:8px;background:var(--paper);padding:6px 14px 12px}
+.af-res{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:6px 14px 12px}
 .af-res .af-sec:first-child h2{margin-top:8px}
 .af-row:last-child{border-bottom:0}
 .af-tabs{padding-bottom:8px}
@@ -1239,3 +1239,60 @@ summary.dz-dots::-webkit-details-marker{display:none}
 .sh-big{flex:none;text-align:right;display:flex;flex-direction:column}
 .sh-big b{font-size:26px;line-height:1.1}
 .sh-big small{font-size:12px;color:var(--muted);max-width:96px}
+
+/* Meal builder macro split */
+.mb .mbar{display:flex;gap:2px;height:8px;margin-top:8px;border-radius:4px;overflow:hidden}
+.mb .mbar i{display:block;min-width:2px}
+.mb .mleg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:12px;color:var(--muted)}
+.mb .mleg span{display:inline-flex;align-items:center;gap:4px}
+.mb .mleg i{width:8px;height:8px;border-radius:50%;display:inline-block}
+/* Meal builder: compact, Cronometer-style density, 4px grid, weights 400 to 600 */
+.mb .h1{font-size:22px;font-weight:500;line-height:1.2;letter-spacing:0}
+.mb .lede{font-size:13px;margin:4px 0 0;color:var(--muted)}
+.mb .cols{gap:12px;margin-top:12px!important}
+.mb .cols .side{gap:12px}
+.mb .card.pad{padding:12px;border-radius:8px}
+.mb h2{font-size:14px!important;font-weight:600;margin-top:16px!important}
+.mb #mform h2{margin-top:0!important}
+.mb #mform>div:first-of-type{gap:8px!important;margin-top:8px!important}
+.mb #mform label{font-size:12px;font-weight:500;color:var(--muted);margin-bottom:4px}
+.mb .field{height:32px;font-size:14px;padding:0 8px;border-radius:6px}
+.mb .btn{min-height:32px;padding:4px 12px;font-size:13px;border-radius:6px}
+.mb .btn.primary{font-weight:500}
+.mb .btn.link{min-height:0;padding:4px 0}
+.mb #mrows{margin-top:8px!important}
+.mb .mitem{margin-bottom:0;padding:4px 0;border-top:1px solid var(--line2)}
+.mb .mitem:first-child{border-top:0}
+.mb .mrow{gap:8px;grid-template-columns:minmax(0,1fr) 76px 68px auto}
+.mb .mi{margin:4px 0 0;min-height:0;font-size:12px}
+.mb #mform>div:has(>[data-act=meal-add]){margin-top:8px}
+.mb #merr{margin-top:4px!important;min-height:0}
+.mb #merr:empty{display:none}
+.mb #mform>div:last-of-type{margin-top:8px!important;gap:8px!important}
+.mb .pricetag.sm .n{font-size:28px;font-weight:600}
+.mb .pricetag.sm{margin-bottom:4px}
+.mb .pricetag.sm .l{font-size:12px}
+.mb .mtab{margin-top:8px}
+.mb .mtab th,.mb .mtab td{padding:4px 0;font-size:13px}
+.mb .mtab th:first-child{font-weight:500}
+.mb .mtab thead th{padding:4px 0;font-size:12px;font-weight:500}
+.mb .mtab td.win{font-weight:600}
+.mb .mtab tr.grp th,.mb .mtab tr.grp td{border-top:1px solid var(--line)}
+.mb .mtab td[colspan]{text-align:right}
+.mb .cbar{display:block;height:4px;margin-top:4px;border-radius:2px;background:var(--line2);overflow:hidden}
+.mb .cbar b{display:block;height:100%;background:var(--brand)}
+.mb #mtot .sub{margin-top:8px!important}
+.mb .mlist{gap:8px;margin-top:8px}
+.mb .mhead h3{font-size:16px;font-weight:600}
+.mb .mcost{font-size:16px;font-weight:600}
+.mb .macts{gap:8px;margin-top:8px}
+.mb .cmp{min-height:32px}
+.mb .cmp input{width:16px;height:16px}
+.mb .card.pad[style*="margin-top:16px"]{margin-top:8px!important}
+.mb .card.pad h3[style]{font-size:16px!important;font-weight:600!important}
+@media (max-width:640px){
+  .mb .mrow{grid-template-columns:minmax(0,1fr) 72px 64px}
+  .mb .mrow [data-m=name]{grid-column:1/-1}
+  .mb .mrow .btn{grid-column:auto;justify-self:end}
+  .mb .field{font-size:16px}
+}
