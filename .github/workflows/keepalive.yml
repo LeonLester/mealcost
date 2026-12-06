@@ -10,11 +10,11 @@ jobs:
   touch:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: ~/.mealcost-ci/mealcost.keystore
           key: mealcost-android-keystore-v1
-      - uses: actions/cache/restore@v4
+      - uses: actions/cache/restore@v6
         with:
           path: ~/.mealcost-ci/fdroid.keystore
           key: mealcost-fdroid-keystore-v1
