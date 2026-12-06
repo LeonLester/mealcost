@@ -1,0 +1,291 @@
+/* Month planner (calendar with meal slots and a monthly cost) and meal combo suggestions. Loaded before app.js; uses app globals when called. */
+'use strict';
+
+/* ---------- data ---------- */
+// S.plan = { slots: 4, days: { 'YYYY-MM-DD': [ { meal: 'Name', sv: 1 } | null, ... ] } }
+const PL_MAX_SLOTS = 6;
+function cleanPlan(p) {
+  const out = { slots: 4, days: {} };
+  if (!p || typeof p !== 'object') return out;
+  const s = Math.round(Number(p.slots));
+  if (s >= 1 && s <= PL_MAX_SLOTS) out.slots = s;
+  const days = p.days && typeof p.days === 'object' ? p.days : {};
+  for (const d of Object.keys(days)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !Array.isArray(days[d])) continue;
+    const row = days[d].slice(0, PL_MAX_SLOTS).map(x => x && typeof x.meal === 'string' && x.meal ? { meal: x.meal, sv: Number(x.sv) > 0 && Number(x.sv) <= 100 ? Number(x.sv) : 1 } : null);
+    if (row.some(Boolean)) out.days[d] = row;
+  }
+  return out;
+}
+const plSave = () => store.set('plan', S.plan);
+const plSlotName = i => i === 0 ? 'Breakfast' : `Meal ${i + 1}`;
+const PL = { month: '', combos: [], rule: { pro: '30', cost: '4', kmin: '400', kmax: '800', n: '3', inc: '' } };
+const plMonth = () => PL.month || (PL.month = mealToday().slice(0, 7));
+const plDays = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m, 0).getDate(); };
+const plIso = (ym, d) => `${ym}-${String(d).padStart(2, '0')}`;
+const plShift = (ym, n) => { const [y, m] = ym.split('-').map(Number), x = new Date(y, m - 1 + n, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; };
+// Prices for days that have not happened yet use today's prices.
+const plCostDate = date => { const t = mealToday(); return date > t ? t : date; };
+
+function plSlotStats(x, date) {
+  const m = S.meals[x.meal]; if (!m) return null;
+  const t = mealStats(m, plCostDate(date)), k = x.sv / t.sv;
+  return { cost: t.cost * k, k: t.k * k, p: t.p * k, c: t.c * k, f: t.f * k, noPrice: t.noPrice > 0, noNut: t.noNut > 0 };
+}
+function plSummary(ym) {
+  const s = { cost: 0, k: 0, p: 0, c: 0, f: 0, days: 0, meals: 0, noPrice: 0, gone: 0, byDay: {}, byMeal: new Map() };
+  for (let d = 1; d <= plDays(ym); d++) {
+    const date = plIso(ym, d), row = S.plan.days[date]; if (!row) continue;
+    const day = { cost: 0, n: 0 };
+    row.slice(0, S.plan.slots).forEach(x => {
+      if (!x) return;
+      const t = plSlotStats(x, date);
+      if (!t) { s.gone++; return; }
+      s.meals++; day.n++; if (t.noPrice) s.noPrice++;
+      s.cost += t.cost; s.k += t.k; s.p += t.p; s.c += t.c; s.f += t.f; day.cost += t.cost;
+      const b = s.byMeal.get(x.meal) || { n: 0, cost: 0 }; b.n++; b.cost += t.cost; s.byMeal.set(x.meal, b);
+    });
+    if (day.n) { s.days++; s.byDay[date] = day; }
+  }
+  return s;
+}
+
+/* ---------- the month view ---------- */
+function plStat(label, value, sub) { return `<div class="pl-stat"><span class="sub">${label}</span><b>${value}</b>${sub ? `<span class="sub">${sub}</span>` : ''}</div>`; }
+function plSummaryHtml(ym, s) {
+  const dim = plDays(ym), budget = S.budget > 0 ? S.budget * dim : 0;
+  const g = S.goals;
+  let bud = '';
+  if (budget) { const left = budget - s.cost; bud = left >= 0 ? `${money(left)} under a ${money(budget)} budget` : `${money(-left)} over a ${money(budget)} budget`; }
+  else bud = 'Set a daily budget in the Diary to compare';
+  const avg = s.days ? s.cost / s.days : 0;
+  return `<div class="pl-stats">
+    ${plStat('Planned food cost', `<span class="${budget && s.cost > budget ? 'pl-over' : ''}">${money(s.cost)}</span>`, bud)}
+    ${plStat('Per planned day', s.days ? money(avg) : '-', `${s.days} of ${dim} days planned`)}
+    ${plStat('Energy per planned day', s.days ? `${n0(s.k / s.days)} kcal` : '-', g && g.kcal ? `Target ${n0(g.kcal)} kcal` : 'Month total ' + n0(s.k) + ' kcal')}
+    ${plStat('Protein per planned day', s.days ? `${n0(s.p / s.days)} g` : '-', g && g.pro ? `Target ${n0(g.pro)} g` : 'Month total ' + n0(s.p) + ' g')}
+  </div>
+  <p class="sub pl-macro">Month totals: ${n0(s.k)} kcal, ${n0(s.p)} g protein, ${n0(s.c)} g carbs, ${n0(s.f)} g fat.${s.noPrice ? ` ${s.noPrice} planned ${s.noPrice === 1 ? 'meal has' : 'meals have'} an ingredient with no price, so the cost is low.` : ''}${s.gone ? ` ${s.gone} planned ${s.gone === 1 ? 'meal was' : 'meals were'} deleted and ${s.gone === 1 ? 'is' : 'are'} not counted.` : ''}</p>`;
+}
+function plGridHtml(ym, s) {
+  const [y, m] = ym.split('-').map(Number), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7, today = mealToday();
+  const wd = i => new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(new Date(2024, 0, 1 + i, 12));
+  let h = `<div class="pl-grid" role="grid" aria-label="Meal plan">${[0, 1, 2, 3, 4, 5, 6].map(i => `<div class="pl-wh" role="columnheader">${wd(i)}</div>`).join('')}`;
+  for (let i = 0; i < lead; i++) h += '<div class="pl-day pad" aria-hidden="true"></div>';
+  for (let d = 1; d <= plDays(ym); d++) {
+    const date = plIso(ym, d), row = S.plan.days[date] || [], day = s.byDay[date];
+    h += `<div class="pl-day${date === today ? ' today' : ''}" role="gridcell"><div class="pl-dh"><b>${d}</b><span class="pl-wd">${esc(dFmt(date, { weekday: 'short' }))}</span><span class="pl-dc">${day ? money(day.cost) : ''}</span></div>`;
+    for (let i = 0; i < S.plan.slots; i++) {
+      const x = row[i], ok = x && S.meals[x.meal];
+      h += `<button type="button" class="pl-slot${ok ? ' on' : ''}${x && !ok ? ' gone' : ''}" data-act="pl-slot" data-date="${date}" data-i="${i}" aria-label="${esc(plSlotName(i))} on ${esc(dMed(date))}: ${x ? esc(x.meal) : 'empty'}"><i>${esc(plSlotName(i))}</i><span>${x ? esc(x.meal) + (x.sv !== 1 ? ` x${r2(x.sv)}` : '') : '+'}</span></button>`;
+    }
+    h += '</div>';
+  }
+  return h + '</div>';
+}
+function plTopHtml(s) {
+  if (!s.byMeal.size) return '';
+  const rows = [...s.byMeal].sort((a, b) => b[1].cost - a[1].cost).slice(0, 6);
+  return `<section class="card pad" style="margin-top:20px"><h2 style="font-size:18px">Where the money goes</h2>
+    <div class="pl-top">${rows.map(([n, b]) => `<div class="pl-tr"><span>${esc(n)}</span><span class="sub">${b.n} ${b.n === 1 ? 'time' : 'times'}</span><b>${money(b.cost)}</b><i style="width:${s.cost > 0 ? Math.max(2, Math.round(b.cost / s.cost * 100)) : 0}%"></i></div>`).join('')}</div></section>`;
+}
+function planView() {
+  const ym = plMonth(), s = plSummary(ym), none = !Object.keys(S.meals).length;
+  const label = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(new Date(+ym.slice(0, 4), +ym.slice(5) - 1, 1, 12));
+  return `<div class="titlerow"><h1 class="h1" id="h1" tabindex="-1">Month plan</h1>
+    <div class="pl-nav"><button type="button" class="btn sm" data-act="pl-month" data-n="-1" aria-label="Previous month">&lsaquo;</button><b class="pl-ml" aria-live="polite">${esc(label)}</b><button type="button" class="btn sm" data-act="pl-month" data-n="1" aria-label="Next month">&rsaquo;</button><button type="button" class="btn sm" data-act="pl-month" data-n="0">This month</button></div></div>
+  <p class="lede">Put saved meals into the slots of each day and see what the month costs and gives you.</p>
+  ${none ? `<div class="notice" role="note">${IC.info}<div>You have no saved meals yet. <a href="#meals">Build a meal</a> or <a href="#combos">get combo ideas</a>, then plan them here.</div></div>` : ''}
+  <div class="pl-bar"><label for="pl-slots" class="sub">Meals per day</label><select class="field" id="pl-slots">${Array.from({ length: PL_MAX_SLOTS }, (_, i) => `<option value="${i + 1}"${S.plan.slots === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select>
+    <span class="grow"></span><a class="btn sm" href="#combos">Meal combo ideas</a><button type="button" class="btn sm danger" data-act="pl-clear"${s.meals || s.gone ? '' : ' disabled'}>Clear month</button></div>
+  <section class="card pad pl-sum" aria-label="Month totals">${plSummaryHtml(ym, s)}</section>
+  <div class="pl-wrap">${plGridHtml(ym, s)}</div>
+  ${plTopHtml(s)}`;
+}
+
+/* ---------- picking a meal for a slot ---------- */
+function plSlotPreview() {
+  const el = $('#pl-prev'); if (!el) return;
+  const m = S.meals[$('#pl-meal').value], sv = num($('#pl-sv').value);
+  if (!m || !(sv > 0)) { el.textContent = ''; return; }
+  const t = plSlotStats({ meal: $('#pl-meal').value, sv }, $('#pl-form').dataset.date);
+  el.textContent = `${money(t.cost)}${t.noPrice ? ' (an ingredient has no price)' : ''}, ${n0(t.k)} kcal, ${n0(t.p)} g protein`;
+}
+function plOpenSlot(date, i) {
+  const names = Object.keys(S.meals).sort((a, b) => a.localeCompare(b)), cur = (S.plan.days[date] || [])[i];
+  const dlg = $('#dlg'); dlg.classList.remove('wide');
+  if (!names.length) { toast('Build a saved meal first'); location.hash = 'meals'; return; }
+  const wk = new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(dObj(date));
+  dlg.innerHTML = `<form id="pl-form" data-date="${date}" data-i="${i}" method="dialog">
+    <h2 id="dlg-title" style="font-size:20px">${esc(plSlotName(i))}, ${esc(dMed(date))}</h2>
+    <div><label for="pl-meal">Meal</label><select class="field" style="width:100%" id="pl-meal">${names.map(n => `<option${cur && cur.meal === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
+    <div><label for="pl-sv">Servings</label><input class="field" style="width:100%" id="pl-sv" inputmode="decimal" value="${cur ? r2(cur.sv) : 1}"></div>
+    <div id="pl-prev" class="sub" aria-live="polite"></div>
+    <div><label for="pl-rep">Repeat</label><select class="field" style="width:100%" id="pl-rep"><option value="once">Only this day</option><option value="weekday">Every ${esc(wk)} this month</option><option value="all">Every day this month</option></select></div>
+    <div id="pl-err" class="sub" style="color:var(--offer-ink)" role="alert"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="submit" class="btn primary" style="flex:1">Save</button>${cur ? '<button type="button" class="btn danger" data-act="pl-remove">Remove</button>' : ''}<button type="button" class="btn" data-act="close-dlg">Cancel</button></div>
+  </form>`;
+  const f = $('#pl-form');
+  f.addEventListener('input', plSlotPreview); f.addEventListener('change', plSlotPreview);
+  f.addEventListener('submit', ev => {
+    ev.preventDefault();
+    const meal = $('#pl-meal').value, sv = num($('#pl-sv').value), rep = $('#pl-rep').value;
+    if (!S.meals[meal]) { $('#pl-err').textContent = 'Choose a meal.'; return; }
+    if (!(sv > 0) || sv > 100) { $('#pl-err').textContent = 'Enter servings above zero.'; return; }
+    plFill(date, i, { meal, sv }, rep);
+    dlg.close(); render();
+  });
+  dlg.showModal(); plSlotPreview(); $('#pl-meal').focus();
+}
+// Sets (or clears, when x is null) one slot, and optionally repeats it over the rest of the month.
+function plFill(date, i, x, rep) {
+  const ym = date.slice(0, 7), dow = dObj(date).getDay(), dates = [];
+  for (let d = 1; d <= plDays(ym); d++) {
+    const dt = plIso(ym, d);
+    if (rep === 'all' || (rep === 'weekday' && dObj(dt).getDay() === dow) || dt === date) dates.push(dt);
+  }
+  for (const dt of dates) {
+    const row = S.plan.days[dt] || (S.plan.days[dt] = []);
+    while (row.length <= i) row.push(null);
+    row[i] = x ? { meal: x.meal, sv: x.sv } : null;
+    if (!row.some(Boolean)) delete S.plan.days[dt];
+  }
+  plSave();
+}
+
+/* ---------- combo suggestions ---------- */
+// A food's usual portion: the median amount you logged, else 100 g or 1 item.
+function plPortion(name) {
+  const es = (IDX.byName.get(name) || []).filter(e => !e.q && e.qty > 0);
+  const type = es.length ? es[0].type : ((S.foods[name] || {}).per === 'item' ? 'count' : 'mass');
+  const unit = type === 'count' ? 'item' : type === 'volume' ? 'ml' : 'g';
+  const q = es.filter(e => e.type === type).map(e => e.qty).sort((a, b) => a - b);
+  let v = q.length ? q[Math.floor(q.length / 2)] : (unit === 'item' ? 1 : 100);
+  v = unit === 'item' ? Math.max(1, Math.round(v)) : Math.max(5, Math.round(v / 5) * 5);
+  return { unit, qty: v };
+}
+function plCandidates(date) {
+  const out = [];
+  for (const name of IDX.meta.keys()) {
+    const p = plPortion(name), t = mealStats({ servings: 1, items: [{ name, qty: p.qty, unit: p.unit }] }, date);
+    if (t.noPrice || t.noNut || !(t.k > 0) || t.cost < 0) continue;
+    out.push({ name, unit: p.unit, qty: p.qty, cost: t.cost, k: t.k, p: t.p, c: t.c, f: t.f });
+  }
+  return out;
+}
+const PL_ROLES = {
+  pro: { fit: x => x.p >= 8 && x.p * 4 / x.k >= 0.3, key: x => x.cost / x.p },
+  carb: { fit: x => x.k >= 60 && x.c * 4 / x.k >= 0.5, key: x => x.cost / x.k },
+  veg: { fit: x => x.k <= 120 && x.f * 9 / x.k < 0.5, key: x => x.cost },
+  fat: { fit: x => x.k >= 40 && x.f * 9 / x.k >= 0.55, key: x => x.cost / x.k }
+};
+function plScale(x, m) {
+  if (m === 1) return x;
+  const q = x.unit === 'item' ? Math.max(1, Math.round(x.qty * m)) : Math.max(5, Math.round(x.qty * m / 5) * 5), r = q / x.qty;
+  return { ...x, qty: q, cost: x.cost * r, k: x.k * r, p: x.p * r, c: x.c * r, f: x.f * r };
+}
+function suggestCombos(rule) {
+  const date = plCostDate(mealToday()), all = plCandidates(date), n = Math.min(4, Math.max(2, Math.round(num(rule.n)) || 3));
+  const inc = canon((rule.inc || '').trim()), minP = num(rule.pro), maxC = num(rule.cost), kmin = num(rule.kmin), kmax = num(rule.kmax);
+  const pick = role => {
+    const R = PL_ROLES[role], list = all.filter(R.fit).sort((a, b) => R.key(a) - R.key(b)).slice(0, 10);
+    const forced = all.find(x => x.name === inc);
+    if (forced && !list.includes(forced) && (R.fit(forced) || (role === 'veg' && !Object.values(PL_ROLES).some(r => r.fit(forced))))) list.push(forced);
+    return list;
+  };
+  const mults = [0.75, 1, 1.5, 2];
+  const pro = pick('pro').flatMap(x => mults.map(m => plScale(x, m))), carb = pick('carb').flatMap(x => mults.map(m => plScale(x, m)));
+  const veg = n >= 3 ? pick('veg') : [null], fat = n >= 4 ? pick('fat') : [null];
+  const res = []; let seen = 0;
+  for (const a of pro) for (const b of carb) {
+    if (b.name === a.name) continue;
+    for (const c of veg) {
+      if (c && (c.name === a.name || c.name === b.name)) continue;
+      for (const d of fat) {
+        if (d && (d.name === a.name || d.name === b.name || (c && d.name === c.name))) continue;
+        const items = [a, b, c, d].filter(Boolean);
+        if (inc && !items.some(x => x.name === inc)) continue;
+        const t = items.reduce((s, x) => ({ cost: s.cost + x.cost, k: s.k + x.k, p: s.p + x.p, c: s.c + x.c, f: s.f + x.f }), { cost: 0, k: 0, p: 0, c: 0, f: 0 });
+        seen++;
+        if (minP > 0 && t.p < minP) continue;
+        if (maxC > 0 && t.cost > maxC) continue;
+        if (kmin > 0 && t.k < kmin) continue;
+        if (kmax > 0 && t.k > kmax) continue;
+        res.push({ items, t, score: t.cost / Math.max(t.p, 1) });
+      }
+    }
+  }
+  res.sort((x, y) => x.score - y.score);
+  const out = [], used = new Map(), keys = new Set();
+  for (const r of res) {
+    const key = r.items.map(x => x.name).sort().join('|'), main = r.items[0].name;
+    if (keys.has(key) || (used.get(main) || 0) >= 3) continue;
+    keys.add(key); used.set(main, (used.get(main) || 0) + 1); out.push(r);
+    if (out.length >= 9) break;
+  }
+  return { list: out, tried: seen, foods: all.length };
+}
+function plComboName(items) {
+  let nm = items.map(x => x.name).join(' + ');
+  if (nm.length > 60) nm = nm.slice(0, 57).trimEnd() + '...';
+  let out = nm; for (let i = 2; S.meals[out]; i++) out = `${nm} ${i}`;
+  return out;
+}
+function comboHtml(r, i) {
+  return `<div class="pa-idea"><div class="pa-ih"><b>${r.items.map(x => esc(x.name)).join(' + ')}</b></div>
+    <ul class="pl-items">${r.items.map(x => `<li>${pQty(x.qty)} ${x.unit === 'item' ? (x.qty === 1 ? 'item' : 'items') : x.unit} ${esc(x.name)}</li>`).join('')}</ul>
+    <div class="pa-im"><span><i class="lp">P</i> ${pQty(r.t.p)} g</span><span>${n0(r.t.k)} kcal</span><span>${money(r.t.cost)}</span><span class="muted">${money(r.t.cost / Math.max(r.t.p, 1) * 10)} per 10 g protein</span></div>
+    <div class="macts"><button type="button" class="btn sm primary" data-act="cb-save" data-i="${i}">Save as meal</button></div></div>`;
+}
+function comboOutHtml() {
+  const { list, tried, foods } = suggestCombos(PL.rule); PL.combos = list;
+  if (foods < 3) return `<p class="muted">Combos need foods with a price and nutrition. Log a few foods and add their prices on <a href="#prices">Foods</a>.</p>`;
+  if (!list.length) return `<p class="muted">No combination fits these limits${tried ? ` (${tried} tried)` : ''}. Lower the protein, raise the cost, or widen the calories.</p>`;
+  return `<p class="sub" style="margin-bottom:8px">${list.length} ${list.length === 1 ? 'combination' : 'combinations'}, cheapest protein first. Amounts are your usual portions.</p><div class="pa-ideas-list">${list.map(comboHtml).join('')}</div>`;
+}
+function combosView() {
+  const r = PL.rule, foods = [...IDX.meta.keys()].sort((a, b) => a.localeCompare(b));
+  const fld = (id, label, val, unit) => `<div class="gl-f"><label for="${id}">${label}</label><div class="gl-in"><input class="field" id="${id}" inputmode="decimal" value="${esc(val)}" autocomplete="off"><span>${unit}</span></div></div>`;
+  return `<div class="titlerow"><h1 class="h1" id="h1" tabindex="-1">Meal combos</h1><a class="btn sm" href="#plan">Month plan</a></div>
+  <p class="lede">Set limits and get combinations of your own foods that fit, using the prices and portions you already have. Save one as a meal, then put it in the plan.</p>
+  <datalist id="cb-list">${foods.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+  <section class="card pad" aria-label="Combo limits" style="margin-top:16px">
+    <div class="gl-grid two" id="cb-rules">${fld('cb-pro', 'At least', r.pro, 'g protein')}${fld('cb-cost', 'At most', r.cost, S.currency || 'EUR')}${fld('cb-kmin', 'At least', r.kmin, 'kcal')}${fld('cb-kmax', 'At most', r.kmax, 'kcal')}</div>
+    <div class="pl-bar" style="margin-top:14px"><label for="cb-n" class="sub">Foods per meal</label><select class="field" id="cb-n">${[2, 3, 4].map(v => `<option value="${v}"${num(r.n) === v ? ' selected' : ''}>${v}</option>`).join('')}</select>
+      <label for="cb-inc" class="sub">Must include</label><input class="field" id="cb-inc" list="cb-list" autocomplete="off" placeholder="Any food" value="${esc(r.inc)}" style="flex:1 1 160px"></div>
+  </section>
+  <div id="cb-out" style="margin-top:20px">${comboOutHtml()}</div>`;
+}
+function cbRefresh() {
+  const r = PL.rule; r.pro = $('#cb-pro').value; r.cost = $('#cb-cost').value; r.kmin = $('#cb-kmin').value; r.kmax = $('#cb-kmax').value; r.n = $('#cb-n').value; r.inc = $('#cb-inc').value;
+  $('#cb-out').innerHTML = comboOutHtml();
+}
+
+/* ---------- actions ---------- */
+function plAct(a, d) {
+  switch (a) {
+    case 'pl-month': PL.month = d.n === '0' ? mealToday().slice(0, 7) : plShift(plMonth(), Number(d.n)); render(); return true;
+    case 'pl-slot': plOpenSlot(d.date, Number(d.i)); return true;
+    case 'pl-remove': { const f = $('#pl-form'); plFill(f.dataset.date, Number(f.dataset.i), null, $('#pl-rep').value); $('#dlg').close(); render(); toast('Removed'); return true; }
+    case 'pl-clear': {
+      const ym = plMonth();
+      if (confirm('Remove every planned meal in this month?')) { for (const dt of Object.keys(S.plan.days)) if (dt.startsWith(ym)) delete S.plan.days[dt]; plSave(); render(); toast('Month cleared'); }
+      return true;
+    }
+    case 'cb-save': {
+      const r = PL.combos[Number(d.i)]; if (!r) return true;
+      const name = plComboName(r.items);
+      S.meals[name] = { servings: 1, items: r.items.map(x => ({ name: x.name, qty: x.qty, unit: x.unit })) };
+      saveAll(); toast(`Saved as "${name}"`);
+      const b = $(`[data-act="cb-save"][data-i="${d.i}"]`); if (b) { b.disabled = true; b.textContent = 'Saved'; }
+      return true;
+    }
+  }
+  return false;
+}
+document.addEventListener('change', e => {
+  const t = e.target; if (!t) return;
+  if (t.id === 'pl-slots') { S.plan.slots = Math.min(PL_MAX_SLOTS, Math.max(1, Number(t.value) || 4)); plSave(); render(); }
+  if (t.id === 'cb-n') cbRefresh();
+});
+document.addEventListener('input', e => { if (e.target && e.target.closest && (e.target.closest('#cb-rules') || e.target.id === 'cb-inc')) cbRefresh(); });

@@ -564,7 +564,7 @@ try:
         check('More stays highlighted on its subpages', pm.locator('nav.tabs a[data-sub]').inner_text() == 'More')
         pm.click('.tab.plus'); pm.wait_for_selector('.plsheet')
         check('the + button opens the Add sheet with its options', all(x in pm.inner_text('.plsheet') for x in ['Search food', 'Scan barcode', 'Go-to meal', 'Quick add', 'Log weight', 'New food', 'Copy a day']))
-        check('the + sits in the middle of the bar', pm.evaluate("(() => { const t = [...document.querySelectorAll('nav.tabs > *')]; return t.length === 8 && t[2].classList.contains('plus'); })()"))
+        check('the + sits in the middle of the bar', pm.evaluate("(() => { const t = [...document.querySelectorAll('nav.tabs > *')]; return t.length === 9 && t[2].classList.contains('plus'); })()"))
         pm.click('.plsheet >> text=Quick add'); pm.wait_for_selector('#qform, #dlg[open] form')
         check('a sheet option opens its dialog', pm.evaluate("document.getElementById('dlg').open && !document.getElementById('dlg').classList.contains('sheet')"))
         mc.close()
@@ -631,7 +631,7 @@ try:
         perr = []; pg.on('pageerror', lambda e: perr.append(str(e)))
         pg.goto(BASE); pg.click('text=Try it with sample data'); pg.wait_for_selector('.dz-sum')
         check('diary shows energy against the goal', 'of 2,500 kcal' in pg.inner_text('.dz-sum'), pg.inner_text('.dz-sum')[:120])
-        check('sidebar lists the sections and there is no tool row', pg.locator('nav.tabs a.tab:visible').count() == 7 and pg.locator('.tools').count() == 0)
+        check('sidebar lists the sections and there is no tool row', pg.locator('nav.tabs a.tab:visible').count() == 8 and pg.locator('.tools').count() == 0)
         check('every meal section is present', all(m in pg.inner_text('main') for m in ['Breakfast', 'Lunch', 'Dinner', 'Snacks']))
         check('food rows show macros', 'P 10' in pg.inner_text('.dz-list') and 'kcal' in pg.inner_text('.dz-list'))
         check('nutrient table lists sodium from the sample', pg.evaluate("(() => { document.querySelector('.dz-nut').open = true; return document.querySelector('.dz-nut').innerText.includes('Sodium'); })()"))
@@ -722,6 +722,20 @@ try:
         check('running short drops it from only-makeable', 'Chicken rice' not in gp.inner_text('#sugout'))
         gp.click('.pa-row:has-text("Basmati") [data-act=pantry-del]'); gp.wait_for_timeout(200)
         check('a pantry item can be removed', gp.locator('.pa-row:has-text("Basmati")').count() == 0)
+
+        # month plan and meal combos
+        gp.goto(BASE + '#combos'); gp.wait_for_selector('#cb-out')
+        gp.wait_for_selector('[data-act=cb-save]')
+        check('combos suggest meals that meet the protein limit', gp.locator('.pa-idea').count() > 0)
+        n_meals = gp.evaluate("Object.keys(window.__mealcost.S.meals).length")
+        gp.click('[data-act=cb-save] >> nth=0'); gp.wait_for_timeout(150)
+        check('a combo saves as a meal', gp.evaluate("Object.keys(window.__mealcost.S.meals).length") == n_meals + 1)
+        gp.goto(BASE + '#plan'); gp.wait_for_selector('.pl-slot')
+        gp.click('.pl-slot >> nth=0'); gp.wait_for_selector('#pl-form')
+        gp.select_option('#pl-rep', 'weekday'); gp.click('#pl-form [type=submit]'); gp.wait_for_timeout(200)
+        n_days = gp.evaluate("Object.keys(window.__mealcost.S.plan.days).length")
+        check('a meal repeats on the same weekday all month', n_days >= 4, n_days)
+        check('the month shows a cost', '0.00' not in gp.inner_text('.pl-stat >> nth=0'), gp.inner_text('.pl-stat >> nth=0'))
 
         # meals can be folded, empty ones hidden, the order changed; the sidebar collapses
         gp.goto(BASE + '#day'); gp.wait_for_selector('.dz-meal')

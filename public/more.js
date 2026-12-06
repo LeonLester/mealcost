@@ -2,7 +2,7 @@
 'use strict';
 
 const PLUS_IC = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-const MORE_TABS = ['more', 'goals', 'meals', 'account', 'admin', 'pantry'];
+const MORE_TABS = ['more', 'goals', 'meals', 'account', 'admin', 'pantry', 'plan', 'combos'];
 const navOf2 = t => ['progress', 'weight', 'week', 'trends'].includes(t) ? 'progress' : MORE_TABS.includes(t) ? 'more' : t;
 
 function navHtml() {
@@ -15,6 +15,7 @@ function navHtml() {
     `<button type="button" class="tab plus" data-act="plus" aria-label="Add to diary" aria-haspopup="dialog"><span class="plusdot">${PLUS_IC}</span><span class="plusl">Add</span></button>`,
     link('prices', 'Foods', TABIC.prices),
     desk('meals', 'Meals', TABIC.meals),
+    desk('plan', 'Plan', I('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M8 14h3M13 14h3M8 17h3"/>')),
     desk('pantry', 'Pantry', I('<path d="M5 8h14v12H5zM4 4h16v4H4zM9 12h6"/>')),
     desk('goals', 'Targets', I('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>')),
     link('more', 'More', TABIC.more),
@@ -72,6 +73,8 @@ function moreView() {
   ${sec('Your plan', [
     moreRow('#goals', '', I('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>'), 'Targets', 'Calories and macros, with a calculator'),
     moreRow('#meals', '', TABIC.meals, 'Meals', 'Go-to meals and the meal builder'),
+    moreRow('#plan', '', I('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M8 14h3M13 14h3M8 17h3"/>'), 'Month plan', 'Meals in a calendar and what the month costs'),
+    moreRow('#combos', '', TABIC.meals, 'Meal combos', 'Food combinations that fit your limits'),
     moreRow('#shop', '', I('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'), 'Compare products', 'Scan, add the price, see the best value'),
     moreRow('#pantry', '', I('<path d="M5 8h14v12H5zM4 4h16v4H4zM9 12h6"/>'), 'Pantry', 'What is in the house, and meal ideas'),
     moreRow('#prices', '', TABIC.prices, 'Foods and prices', 'What each food costs, offers and merges')
