@@ -45,6 +45,22 @@ function importBiometrics(text) {
   toast(`Imported ${found.size} weigh-ins${added < found.size ? `, ${added} new` : ''}${other ? `. ${other} other measurements were skipped.` : ''}`);
 }
 
+function importRecipes(data) {
+  const rec = data && data.recipes && typeof data.recipes === 'object' ? data.recipes : {};
+  let n = 0, replaced = 0;
+  for (const [name, r] of Object.entries(rec)) {
+    const items = (Array.isArray(r.items) ? r.items : []).map(i => ({ name: canon(String(i.name || '').trim()), qty: Number(i.qty) || 0, unit: ['g', 'ml', 'item'].includes(i.unit) ? i.unit : 'g' })).filter(i => i.name && i.qty > 0 && i.name !== name);
+    if (!items.length || name.length > 200) continue;
+    if (S.recipes[name]) replaced++;
+    S.recipes[name] = { servings: Number(r.servings) > 0 ? Number(r.servings) : 1, yieldG: Number(r.yieldG) > 0 ? Number(r.yieldG) : '', items };
+    n++;
+  }
+  if (!n) { toast('No recipes found in that file.'); return; }
+  for (const r of Object.values(S.recipes)) r.items = r.items.filter(i => !S.recipes[i.name]);
+  reindex(); ensurePrices(); saveAll(); render();
+  toast(`Imported ${n} ${n === 1 ? 'recipe' : 'recipes'}${replaced ? `, ${replaced} replaced` : ''}. Add prices for the ingredients on Foods.`);
+}
+
 async function importFile(file) {
   if (!file) return;
   if (/^image\//.test(file.type) || /\.(jpe?g|png|webp|heic)$/i.test(file.name)) {
@@ -53,6 +69,7 @@ async function importFile(file) {
   }
   if (file.size > 30e6) { toast('That file is larger than 30 MB.'); return; }
   let text; try { text = await file.text(); } catch (e) { toast('Could not read that file.'); return; }
+  if (text.trimStart()[0] === '{') { try { const j = JSON.parse(text); if (j && j.mealcost === 'recipes') { importRecipes(j); return; } } catch (e) {} }
   const kind = sniffFile(text, file);
   if (kind === 'backup') { restore(file); return; }
   if (kind === 'biometrics') { importBiometrics(text); return; }

@@ -129,9 +129,14 @@ async function exportOneRecipe(page, name) {
   const dots = page.getByRole('button', { name: /more|options|menu|actions|\.\.\.|\u2022/i }).first();
   if (await dots.count()) await dots.click({ timeout: 10000 });
   else await page.locator('xpath=//*[normalize-space(.)="ADD TO DIARY"]/following::button[1]').first().click({ timeout: 10000 });
-  return exportFrom(page, name, `recipe-${id}-${slug(name)}.csv`, [
+  const file = await exportFrom(page, name, `recipe-${id}-${slug(name)}.csv`, [
     async () => { await page.getByText(/export to csv file/i).first().click({ timeout: 10000 }); }
   ]);
+  const mf = path.join(OUT, 'recipes-index.json');
+  let idx = {}; try { idx = JSON.parse(fs.readFileSync(mf, 'utf8')); } catch {}
+  idx[path.basename(file)] = name;
+  fs.writeFileSync(mf, JSON.stringify(idx, null, 1));
+  return file;
 }
 
 async function exportRecipes(page) {
@@ -176,6 +181,7 @@ async function run() {
     }
   }
   await ctx.close();
+  if (!failures.includes('recipes')) { try { buildRecipes(); } catch (e) { log('Could not build the recipes file:', e.message); failures.push('build'); } }
   process.exit(failures.length ? 1 : 0);
 }
 
@@ -194,6 +200,71 @@ async function explore() {
   const png = await snapshot(page, 'explore');
   log('Screenshot:', png);
   await ctx.close();
+}
+
+/* ---- recipe CSVs -> mealcost-recipes.json (drop that file into the Meal cost app) ---- */
+function parseCSV(text) {
+  const rows = []; let row = [], f = '', q = false;
+  text = text.replace(/^﻿/, '');
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); f = ''; if (row.some(x => x.trim())) rows.push(row); row = []; }
+    else f += c;
+  }
+  row.push(f); if (row.some(x => x.trim())) rows.push(row);
+  return rows;
+}
+const UNITS = { g: 1, gram: 1, grams: 1, kg: 1000, oz: 28.3495, ounce: 28.3495, ounces: 28.3495, lb: 453.592, lbs: 453.592, pound: 453.592, pounds: 453.592 };
+const VOL = { ml: 1, l: 1000, litre: 1000, liter: 1000, tsp: 4.92892, tbsp: 14.7868, 'fl oz': 29.5735, cup: 236.588, cups: 236.588 };
+// Turns "150 g", "2 tbsp" or separate Amount and Unit cells into { qty, unit } in g, ml or item.
+function toAmount(amount, unit) {
+  let a = String(amount || '').trim(), u = String(unit || '').trim().toLowerCase();
+  if (!u) { const m = a.match(/^([\d.,/]+)\s*(.*)$/); if (m) { a = m[1]; u = m[2].trim().toLowerCase(); } }
+  let n = a.includes('/') ? a.split(/\s+/).reduce((t, x) => t + (x.includes('/') ? x.split('/')[0] / x.split('/')[1] : Number(x) || 0), 0) : parseFloat(a.replace(',', '.'));
+  if (!(n > 0)) return null;
+  u = u.replace(/\(.*?\)/g, '').replace(/\.$/, '').trim();
+  if (UNITS[u]) return { qty: Math.round(n * UNITS[u] * 100) / 100, unit: 'g' };
+  if (VOL[u]) return { qty: Math.round(n * VOL[u] * 100) / 100, unit: 'ml', approx: u !== 'ml' && u !== 'l' };
+  return { qty: n, unit: 'item', approx: true, raw: u };
+}
+function readRecipeCsv(file, warn) {
+  const rows = parseCSV(fs.readFileSync(file, 'utf8'));
+  if (rows.length < 2) return null;
+  const hi = rows.findIndex(r => r.some(c => /ingredient|food name|^name$|^food$/i.test(c.trim())) && r.some(c => /amount|quantity|qty/i.test(c)));
+  if (hi < 0) { warn(`unrecognised columns: ${rows[0].join(' | ')}`); return null; }
+  const h = rows[hi].map(c => c.trim().toLowerCase()), at = re => h.findIndex(c => re.test(c));
+  const iN = at(/ingredient|food name|^name$|^food$/), iA = at(/amount|quantity|qty/), iU = at(/^(unit|units|measure|serving)$/);
+  const items = []; let servings = 1, yieldG = '';
+  for (const r of rows.slice(hi + 1)) {
+    const name = (r[iN] || '').trim(); if (!name) continue;
+    if (/^(servings?|serves)$/i.test(name)) { servings = parseFloat(r[iA]) || 1; continue; }
+    const a = toAmount(r[iA], iU >= 0 ? r[iU] : '');
+    if (!a) { warn(`skipped "${name}" (amount "${r[iA]}")`); continue; }
+    if (a.approx) warn(`"${name}": ${r[iA]} ${iU >= 0 ? r[iU] : ''} treated as ${a.qty} ${a.unit}; check it in the app`);
+    items.push({ name, qty: a.qty, unit: a.unit });
+  }
+  const g = items.filter(i => i.unit === 'g').reduce((t, i) => t + i.qty, 0);
+  if (g > 0 && items.every(i => i.unit === 'g')) yieldG = Math.round(g);
+  return items.length ? { servings, yieldG, items } : null;
+}
+function buildRecipes() {
+  let idx = {}; try { idx = JSON.parse(fs.readFileSync(path.join(OUT, 'recipes-index.json'), 'utf8')); } catch {}
+  const files = fs.existsSync(OUT) ? fs.readdirSync(OUT).filter(f => /^recipe-.*\.csv$/.test(f)) : [];
+  if (!files.length) throw new Error(`no recipe CSVs in ${OUT}. Run: node sync.mjs run`);
+  const recipes = {}; let warnings = 0;
+  for (const f of files) {
+    const name = idx[f] || f.replace(/^recipe-[^-]*-/, '').replace(/\.csv$/, '').replace(/-/g, ' ');
+    const warn = m => { warnings++; log(`  ${name}: ${m}`); };
+    const r = readRecipeCsv(path.join(OUT, f), warn);
+    if (r) { recipes[name] = r; log(`${name}: ${r.items.length} ingredients`); } else warn('no ingredients found');
+  }
+  const out = path.join(OUT, 'mealcost-recipes.json');
+  fs.writeFileSync(out, JSON.stringify({ mealcost: 'recipes', recipes }, null, 1));
+  log(`Wrote ${out} (${Object.keys(recipes).length} recipes${warnings ? `, ${warnings} notes` : ''}). Drop it onto Meal cost.`);
+  return out;
 }
 
 const PLIST = 'com.mealcost.cronometer-sync';
@@ -221,10 +292,11 @@ const help = `Cronometer sync (personal use)
   node sync.mjs login                Sign in once in a real window. The session is kept locally.
   node sync.mjs run [--servings]     Download one CSV per custom recipe (and the food entries CSV with --servings).
                                      Filters: --recipe \"text\"  --limit N
+  node sync.mjs build                Turn the downloaded recipe CSVs into mealcost-recipes.json (run does this too).
   node sync.mjs explore [--page #x]  List buttons on a page, to fix the steps if the layout changes.
   node sync.mjs install              Write a weekly macOS launchd job (--weekday 1 --hour 7).
 
 Options: --channel chrome (use your installed Chrome)  --out DIR (default ~/Downloads/cronometer)  --headed  --profile DIR  --url BASE`;
 
-const commands = { login, run, explore, install: async () => install(), help: async () => console.log(help) };
+const commands = { login, run, explore, build: async () => { buildRecipes(); }, install: async () => install(), help: async () => console.log(help) };
 await (commands[cmd] || commands.help)();
