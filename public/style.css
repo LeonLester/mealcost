@@ -1320,7 +1320,16 @@ summary.dz-dots::-webkit-details-marker{display:none}
 .pl-slot{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:0;min-height:44px;padding:3px 6px;border:1px dashed var(--field);border-radius:5px;background:transparent;overflow:hidden;width:100%}
 .pl-slot i{font:normal 600 10px var(--body);color:var(--muted);text-transform:none}
 .pl-slot span{font-size:12px;line-height:1.25;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;color:var(--muted)}
-.pl-slot.on{border-style:solid;border-color:var(--tag);background:var(--note)}
+.pl-slot.on{border-style:solid;border-color:color-mix(in srgb,var(--pc,var(--tag)) 60%,var(--ink));background:color-mix(in srgb,var(--pc,var(--note)) var(--pl,80%),var(--card))}
+:root[data-theme=dark] .pl-slot.on{background:color-mix(in srgb,var(--pc,var(--note)) var(--pd,32%),var(--card))}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) .pl-slot.on{background:color-mix(in srgb,var(--pc,var(--note)) var(--pd,32%),var(--card))}}
+.pl-ty{font:normal 600 10px var(--body);margin-left:0;padding:0 5px;border-radius:8px;background:color-mix(in srgb,var(--ink) 12%,transparent);color:var(--ink)}
+.pl-legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 16px}
+.pl-keys{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.pl-key{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+.pl-key.unused{opacity:.6}
+.pl-key i{display:inline-block;width:22px;height:16px;border-radius:4px;border:1px solid var(--field)}
+.pl-ci{width:26px;height:22px;padding:0;border:1px solid var(--field);border-radius:4px;background:none;cursor:pointer}
 .pl-slot.on span{color:var(--ink);font-weight:500}
 .pl-slot.gone{border-color:var(--offer-ink)}
 .pl-top{display:flex;flex-direction:column;gap:8px;margin-top:12px}
@@ -1346,3 +1355,5 @@ summary.dz-dots::-webkit-details-marker{display:none}
 .pl-slot[draggable=true]{cursor:grab}
 .pl-slot.dragging{opacity:.45}
 .pl-slot.drop{border-style:solid;border-color:var(--brand);background:var(--note);box-shadow:inset 0 0 0 1px var(--brand)}
+
+.pl-slot i{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}

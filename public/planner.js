@@ -5,8 +5,10 @@
 // S.plan = { slots: 4, days: { 'YYYY-MM-DD': [ { meal: 'Name', sv: 1 } | null, ... ] } }
 const PL_MAX_SLOTS = 6;
 function cleanPlan(p) {
-  const out = { slots: 4, days: {} };
+  const out = { slots: 4, days: {}, by: 'type', colors: {} };
   if (!p || typeof p !== 'object') return out;
+  if (['type', 'cost', 'protein'].includes(p.by)) out.by = p.by;
+  if (p.colors && typeof p.colors === 'object') for (const k of Object.keys(p.colors)) if ((k === '' || MEAL_SLOTS.includes(k)) && /^#[0-9a-f]{6}$/i.test(p.colors[k])) out.colors[k] = p.colors[k].toLowerCase();
   const s = Math.round(Number(p.slots));
   if (s >= 1 && s <= PL_MAX_SLOTS) out.slots = s;
   const days = p.days && typeof p.days === 'object' ? p.days : {};
@@ -18,6 +20,44 @@ function cleanPlan(p) {
   return out;
 }
 const plSave = () => store.set('plan', S.plan);
+/* ---------- colours: by go-to type (editable), by cost against the budget, or by protein ---------- */
+const PL_TYPE_DEF = { Breakfast: '#f1d9a0', Lunch: '#cfe0c0', Dinner: '#c9d3e0', Snacks: '#e4dac8', 'Pre-workout': '#f4c9a3', 'Post-workout': '#efc6c9', '': '#efe9df' };
+const PL_TYPE_TAG = { Breakfast: 'Breakfast', Lunch: 'Lunch', Dinner: 'Dinner', Snacks: 'Snack', 'Pre-workout': 'Pre', 'Post-workout': 'Post', '': '' };
+const PL_COST = [['cheap', '#cfe0c0', 'Cheap'], ['mid', '#f1d9a0', 'Average'], ['high', '#efb5ae', 'Expensive']];
+const plTypeColor = t => S.plan.colors[t] || PL_TYPE_DEF[t] || PL_TYPE_DEF[''];
+function plLum(hex) {
+  const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+// Inline style for a filled slot: the colour and how strongly it is mixed in for light and dark themes.
+function plPaint(hex, strength = 1) {
+  const dark = plLum(hex) < 0.25;
+  return `--pc:${hex};--pl:${Math.round((dark ? 35 : 80) * strength)}%;--pd:${Math.round((dark ? 45 : 32) * strength)}%`;
+}
+function plLook(x, date, s) {
+  const m = S.meals[x.meal], t = plSlotStats(x, date), by = S.plan.by;
+  if (by === 'cost') {
+    if (t.noPrice) return { style: plPaint(PL_TYPE_DEF['']), tag: 'No price' };
+    const base = S.budget > 0 ? S.budget / S.plan.slots : (s.meals ? s.cost / s.meals : 0), r = base > 0 ? t.cost / base : 1;
+    const c = PL_COST[r <= 0.8 ? 0 : r <= 1.25 ? 1 : 2];
+    return { style: plPaint(c[1]), tag: money(t.cost), type: c[0] };
+  }
+  if (by === 'protein') return { style: plPaint('#8fbf99', 0.3 + 0.7 * Math.min(1, t.p / 45)), tag: `${n0(t.p)} g` };
+  const ty = m.slot || '';
+  return { style: plPaint(plTypeColor(ty)), tag: PL_TYPE_TAG[ty] || '', type: ty };
+}
+function plLegendHtml() {
+  const by = S.plan.by;
+  const sel = `<label for="pl-by" class="sub">Colour by</label><select class="field" id="pl-by">${[['type', 'Meal type'], ['cost', 'Cost'], ['protein', 'Protein']].map(([v, l]) => `<option value="${v}"${by === v ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+  let body = '';
+  if (by === 'type') {
+    const used = new Set(Object.values(S.meals).map(m => m.slot || ''));
+    body = [...MEAL_SLOTS, ''].map(t => `<label class="pl-key${used.has(t) ? '' : ' unused'}" title="Choose the colour for ${esc(t || 'meals with no go-to')}"><input type="color" class="pl-ci" data-type="${esc(t)}" value="${plTypeColor(t)}" aria-label="Colour for ${esc(t || 'meals with no go-to')}"><span>${esc(t || 'No go-to')}</span></label>`).join('') + '<button type="button" class="btn link" data-act="pl-colors-reset" style="min-height:0">Reset colours</button>';
+  } else if (by === 'cost') {
+    body = PL_COST.map(c => `<span class="pl-key"><i style="background:${c[1]}"></i><span>${c[2]}</span></span>`).join('') + `<span class="sub">${S.budget > 0 ? `Compared with your daily budget split over ${S.plan.slots} meals.` : 'Compared with the average meal this month. Set a daily budget in the Diary to use it instead.'}</span>`;
+  } else body = '<span class="pl-key"><i style="background:linear-gradient(90deg,#e4eee6,#8fbf99)"></i><span>More protein per serving is darker</span></span>';
+  return `<div class="pl-legend">${sel}<div class="pl-keys">${body}</div></div>`;
+}
 const plSlotName = i => i === 0 ? 'Breakfast' : `Meal ${i + 1}`;
 const PL = { month: '', combos: [], rule: { pro: '30', cost: '4', kmin: '400', kmax: '800', n: '3', inc: '' } };
 const plMonth = () => PL.month || (PL.month = mealToday().slice(0, 7));
@@ -74,10 +114,10 @@ function plGridHtml(ym, s) {
   for (let i = 0; i < lead; i++) h += '<div class="pl-day pad" aria-hidden="true"></div>';
   for (let d = 1; d <= plDays(ym); d++) {
     const date = plIso(ym, d), row = S.plan.days[date] || [], day = s.byDay[date];
-    h += `<div class="pl-day${date === today ? ' today' : ''}" role="gridcell"><div class="pl-dh"><b>${d}</b><span class="pl-wd">${esc(dFmt(date, { weekday: 'short' }))}</span><span class="pl-dc">${day ? money(day.cost) : ''}</span></div>`;
+    h += `<div class="pl-day${date === today ? ' today' : ''}" role="gridcell" data-date="${date}"><div class="pl-dh"><b>${d}</b><span class="pl-wd">${esc(dFmt(date, { weekday: 'short' }))}</span><span class="pl-dc">${day ? money(day.cost) : ''}</span></div>`;
     for (let i = 0; i < S.plan.slots; i++) {
-      const x = row[i], ok = x && S.meals[x.meal];
-      h += `<button type="button" class="pl-slot${ok ? ' on' : ''}${x && !ok ? ' gone' : ''}"${x ? ' draggable="true"' : ''} data-act="pl-slot" data-date="${date}" data-i="${i}" aria-label="${esc(plSlotName(i))} on ${esc(dMed(date))}: ${x ? esc(x.meal) : 'empty'}"><i>${esc(plSlotName(i))}</i><span>${x ? esc(x.meal) + (x.sv !== 1 ? ` x${r2(x.sv)}` : '') : '+'}</span></button>`;
+      const x = row[i], ok = x && S.meals[x.meal], lk = ok ? plLook(x, date, s) : null;
+      h += `<button type="button" class="pl-slot${ok ? ' on' : ''}${x && !ok ? ' gone' : ''}"${lk ? ` style="${lk.style}" data-type="${esc(lk.type === undefined ? '' : lk.type)}"` : ''}${x ? ' draggable="true"' : ''} data-act="pl-slot" data-date="${date}" data-i="${i}" aria-label="${esc(plSlotName(i))} on ${esc(dMed(date))}: ${x ? esc(x.meal) : 'empty'}"><i>${esc(plSlotName(i))}${lk && lk.tag ? `<em class="pl-ty">${esc(lk.tag)}</em>` : ''}</i><span>${x ? esc(x.meal) + (x.sv !== 1 ? ` x${r2(x.sv)}` : '') : '+'}</span></button>`;
     }
     h += '</div>';
   }
@@ -99,6 +139,7 @@ function planView() {
   ${none ? `<div class="notice" role="note">${IC.info}<div>You have no saved meals yet. <a href="#meals">Build a meal</a> or <a href="#combos">get combo ideas</a>, then plan them here.</div></div>` : ''}
   <div class="pl-bar"><label for="pl-slots" class="sub">Meals per day</label><select class="field" id="pl-slots">${Array.from({ length: PL_MAX_SLOTS }, (_, i) => `<option value="${i + 1}"${S.plan.slots === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select>
     <span class="grow"></span><a class="btn sm" href="#combos">Meal combo ideas</a><button type="button" class="btn sm danger" data-act="pl-clear"${s.meals || s.gone ? '' : ' disabled'}>Clear month</button></div>
+  ${plLegendHtml()}
   <section class="card pad pl-sum" aria-label="Month totals">${plSummaryHtml(ym, s)}</section>
   <div class="pl-wrap">${plGridHtml(ym, s)}</div>
   ${plTopHtml(s)}`;
@@ -279,7 +320,28 @@ function plAct(a, d) {
       const f = $('#pl-form'); PL.pending = { date: f.dataset.date, i: Number(f.dataset.i) };
       $('#dlg').close(); location.hash = a === 'pl-new' ? 'meals' : 'combos'; return true;
     }
+    case 'pl-colors-reset': S.plan.colors = {}; plSave(); render(); return true;
     case 'pl-cancel': PL.pending = null; render(); return true;
+    case 'pd-copy': plCloseMenu(); PL.dayClip = plDayRow(d.date); toast('Day copied. Right click a day and choose Paste.'); return true;
+    case 'pd-paste': plCloseMenu(); if (PL.dayClip) { plSetDay(d.date, PL.dayClip); render(); toast('Day pasted'); } return true;
+    case 'pd-next': { plCloseMenu(); const nx = isoAdd(d.date, 1); plSetDay(nx, plDayRow(d.date)); PL.month = nx.slice(0, 7); render(); toast('Copied to ' + dMed(nx)); return true; }
+    case 'pd-weekday': case 'pd-empty': {
+      plCloseMenu();
+      const row = plDayRow(d.date), ym = d.date.slice(0, 7), dow = dObj(d.date).getDay(); let n = 0;
+      for (let k = 1; k <= plDays(ym); k++) {
+        const dt = plIso(ym, k); if (dt === d.date) continue;
+        if (a === 'pd-weekday' ? dObj(dt).getDay() === dow : !(S.plan.days[dt] && S.plan.days[dt].some(Boolean))) { plSetDay(dt, row); n++; }
+      }
+      render(); toast(`Copied to ${n} ${n === 1 ? 'day' : 'days'}`); return true;
+    }
+    case 'pd-diary': {
+      plCloseMenu();
+      const list = plDayRow(d.date).map((x, i) => x && S.meals[x.meal] ? { x, i } : null).filter(Boolean);
+      list.forEach(({ x, i }, k) => addToDiary(x.meal, d.date, S.meals[x.meal].slot || plSlotName(i), x.sv, k < list.length - 1));
+      if (list.length) toast(`Added ${list.length} ${list.length === 1 ? 'meal' : 'meals'} to ${dMed(d.date)}`);
+      return true;
+    }
+    case 'pd-clear': plCloseMenu(); plSetDay(d.date, []); render(); toast('Day cleared'); return true;
     case 'pm-edit': plCloseMenu(); plOpenSlot(d.date, Number(d.i)); return true;
     case 'pm-copy': plCloseMenu(); PL.clip = plGet(d.date, Number(d.i)); toast('Copied. Right click a slot and choose Paste.'); return true;
     case 'pm-paste': plCloseMenu(); if (PL.clip) { plFill(d.date, Number(d.i), PL.clip, 'once'); render(); } return true;
@@ -305,6 +367,15 @@ document.addEventListener('change', e => {
   const t = e.target; if (!t) return;
   if (t.id === 'pl-slots') { S.plan.slots = Math.min(PL_MAX_SLOTS, Math.max(1, Number(t.value) || 4)); plSave(); render(); }
   if (t.id === 'cb-n') cbRefresh();
+  if (t.id === 'pl-by') { S.plan.by = ['type', 'cost', 'protein'].includes(t.value) ? t.value : 'type'; plSave(); render(); }
+  if (t.classList && t.classList.contains('pl-ci')) { S.plan.colors[t.dataset.type] = t.value.toLowerCase(); plSave(); render(); }
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t && t.classList && t.classList.contains('pl-ci')) { // repaint the boxes while the picker is open
+    $$('.pl-slot.on').filter(b => b.dataset.type === t.dataset.type).forEach(b => b.setAttribute('style', plPaint(t.value.toLowerCase())));
+    return;
+  }
 });
 document.addEventListener('input', e => { if (e.target && e.target.closest && (e.target.closest('#cb-rules') || e.target.id === 'cb-inc')) cbRefresh(); });
 
@@ -331,8 +402,11 @@ function plOpenMenu(slot, x, y) {
     it('pm-next', 'Copy to the next day'), it('pm-weekday', `Repeat every ${esc(wk)} this month`), it('pm-day', 'Fill the empty slots of this day with it'), '<hr>',
     it('pm-diary', 'Add to diary on ' + esc(dMed(date)), !ok), it('pm-builder', 'Open in the meal builder', !ok), '<hr>', it('pm-remove', 'Remove')
   ] : [it('pm-edit', 'Choose a meal'), it('pm-paste', 'Paste here', !PL.clip)];
+  plShowMenu(items, x, y, `${plSlotName(i)}, ${dMed(date)}`);
+}
+function plShowMenu(items, x, y, label) {
   const m = document.createElement('div');
-  m.id = 'plmenu'; m.className = 'plmenu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', `${plSlotName(i)}, ${dMed(date)}`);
+  m.id = 'plmenu'; m.className = 'plmenu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', label);
   m.innerHTML = items.join('');
   document.body.appendChild(m);
   const r = m.getBoundingClientRect();
@@ -340,11 +414,30 @@ function plOpenMenu(slot, x, y) {
   m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
   const first = m.querySelector('button:not([disabled])'); if (first) first.focus();
 }
+// The menu for a whole day: copy, paste, spread it over the month, add it to the diary, clear it.
+const plDayRow = date => (S.plan.days[date] || []).slice(0, S.plan.slots).map(x => x ? { ...x } : null);
+function plSetDay(date, row) {
+  const r = row.map(x => x ? { meal: x.meal, sv: x.sv } : null);
+  if (r.some(Boolean)) S.plan.days[date] = r; else delete S.plan.days[date];
+  plSave();
+}
+function plOpenDayMenu(day, x, y) {
+  plCloseMenu();
+  const date = day.dataset.date, has = plDayRow(date).some(Boolean), clip = PL.dayClip && PL.dayClip.some(Boolean);
+  const wk = new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(dObj(date));
+  const it = (act, label, dis) => `<button type="button" role="menuitem" data-act="${act}" data-date="${date}"${dis ? ' disabled' : ''}>${label}</button>`;
+  plShowMenu([
+    it('pd-copy', 'Copy this day', !has), it('pd-paste', 'Paste a copied day here', !clip), '<hr>',
+    it('pd-next', 'Copy to the next day', !has), it('pd-weekday', `Repeat every ${esc(wk)} this month`, !has), it('pd-empty', 'Copy to every empty day this month', !has), '<hr>',
+    it('pd-diary', 'Add the whole day to the diary', !has), '<hr>', it('pd-clear', 'Clear this day', !has)
+  ], x, y, dFmt(date, { weekday: 'long', day: 'numeric', month: 'long' }));
+}
 document.addEventListener('contextmenu', e => {
-  const slot = e.target.closest && e.target.closest('.pl-slot'); if (!slot) { plCloseMenu(); return; }
+  const slot = e.target.closest && e.target.closest('.pl-slot'), day = e.target.closest && e.target.closest('.pl-day[data-date]');
+  if (!slot && !day) { plCloseMenu(); return; }
   e.preventDefault();
-  const r = slot.getBoundingClientRect();
-  plOpenMenu(slot, e.clientX || r.left, e.clientY || r.bottom);
+  const el = slot || day, r = el.getBoundingClientRect(), x = e.clientX || r.left, y = e.clientY || r.bottom;
+  if (slot) plOpenMenu(slot, x, y); else plOpenDayMenu(day, x, y);
 });
 document.addEventListener('click', e => { if (!e.target.closest('#plmenu')) plCloseMenu(); }, true);
 document.addEventListener('keydown', e => {
