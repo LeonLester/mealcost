@@ -737,6 +737,25 @@ try:
         check('a meal repeats on the same weekday all month', n_days >= 4, n_days)
         check('the month shows a cost', '0.00' not in gp.inner_text('.pl-stat >> nth=0'), gp.inner_text('.pl-stat >> nth=0'))
 
+        # plan: right click menu, drag and drop, create a meal from a slot; diary: save a meal
+        gp.goto(BASE + '#plan'); gp.wait_for_selector('.pl-slot.on')
+        gp.click('.pl-slot.on >> nth=0', button='right'); gp.wait_for_selector('#plmenu')
+        check('right click on a planned meal opens a menu', all(x in gp.inner_text('#plmenu') for x in ['Copy', 'Remove', 'Add to diary', 'Open in the meal builder']))
+        gp.keyboard.press('Escape')
+        check('Escape closes the menu', gp.locator('#plmenu').count() == 0)
+        gp.click('.pl-slot.on >> nth=0', button='right'); gp.click('#plmenu [data-act=pm-copy]')
+        gp.click('.pl-slot:not(.on) >> nth=0', button='right'); gp.click('#plmenu [data-act=pm-paste]'); gp.wait_for_timeout(150)
+        n_on = gp.locator('.pl-slot.on').count()
+        gp.drag_and_drop('.pl-slot.on >> nth=0', '.pl-slot:not(.on) >> nth=0'); gp.wait_for_timeout(200)
+        check('dragging a planned meal onto an empty slot moves it', gp.locator('.pl-slot.on').count() == n_on)
+        gp.click('.pl-slot:not(.on) >> nth=0'); gp.click('[data-act=pl-new]'); gp.wait_for_selector('#mform')
+        check('a slot can start a new meal', 'goes into' in gp.inner_text('main'))
+        gp.fill('#mn', 'Slot test meal'); gp.fill('[data-m=name]', 'Rolled oats'); gp.fill('[data-m=qty]', '50'); gp.click('#mform [type=submit]'); gp.wait_for_selector('.pl-slot.on:has-text("Slot test meal")')
+        check('saving it puts the meal in that slot and returns to the plan', gp.evaluate("window.__mealcost.S.tab") == 'plan')
+        gp.goto(BASE + '#day'); gp.wait_for_selector('[data-act=save-meal]')
+        gp.click('[data-act=save-meal] >> nth=0'); gp.wait_for_selector('#smform'); gp.fill('#smn', 'Diary saved meal'); gp.click('#smform [type=submit]'); gp.wait_for_timeout(200)
+        check('a diary meal can be saved as a fixed meal', gp.evaluate("!!window.__mealcost.S.meals['Diary saved meal'] && window.__mealcost.S.meals['Diary saved meal'].items.length > 0"))
+
         # meals can be folded, empty ones hidden, the order changed; the sidebar collapses
         gp.goto(BASE + '#day'); gp.wait_for_selector('.dz-meal')
         n_all = gp.locator('.dz-meal').count(); n_full = gp.locator('.dz-meal:has(.swipe)').count()

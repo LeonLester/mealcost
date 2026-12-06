@@ -1897,9 +1897,10 @@ function mealsView() {
   if (!MB.draft) MB.draft = newDraft();
   const d = MB.draft, date = mealDate();
   const foods = [...IDX.meta.keys()].sort((a, b) => a.localeCompare(b));
-  const open = MB.open || d.orig || d.items.some(i => i.name.trim());
+  const open = MB.open || d.orig || d.items.some(i => i.name.trim()) || PL.pending;
   return `<div class="mb">
   <h1 class="h1" id="h1" tabindex="-1">Meal builder</h1>
+  ${plPendingHtml()}
   <p class="lede">Pick foods and recipes, set amounts, and see what the meal costs and contains. Costs use the prices on the date you choose.</p>
   <datalist id="mlist">${foods.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
   ${open ? mealFormHtml(d, date) : `<div style="margin-top:20px"><button type="button" class="btn primary" data-act="meal-open" aria-expanded="false">New meal</button></div>`}
@@ -1931,6 +1932,7 @@ function saveMeal() {
   if (d.orig && d.orig !== name) { delete S.meals[d.orig]; MB.cmp = MB.cmp.map(n => n === d.orig ? name : n); }
   S.meals[name] = m; d.orig = name; d.name = name;
   saveAll(); render(); toast('Meal saved');
+  plPlaceSaved(name);
 }
 function loadMeal(name, copy) {
   const m = S.meals[name]; if (!m) return;

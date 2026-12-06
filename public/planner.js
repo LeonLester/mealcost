@@ -77,7 +77,7 @@ function plGridHtml(ym, s) {
     h += `<div class="pl-day${date === today ? ' today' : ''}" role="gridcell"><div class="pl-dh"><b>${d}</b><span class="pl-wd">${esc(dFmt(date, { weekday: 'short' }))}</span><span class="pl-dc">${day ? money(day.cost) : ''}</span></div>`;
     for (let i = 0; i < S.plan.slots; i++) {
       const x = row[i], ok = x && S.meals[x.meal];
-      h += `<button type="button" class="pl-slot${ok ? ' on' : ''}${x && !ok ? ' gone' : ''}" data-act="pl-slot" data-date="${date}" data-i="${i}" aria-label="${esc(plSlotName(i))} on ${esc(dMed(date))}: ${x ? esc(x.meal) : 'empty'}"><i>${esc(plSlotName(i))}</i><span>${x ? esc(x.meal) + (x.sv !== 1 ? ` x${r2(x.sv)}` : '') : '+'}</span></button>`;
+      h += `<button type="button" class="pl-slot${ok ? ' on' : ''}${x && !ok ? ' gone' : ''}"${x ? ' draggable="true"' : ''} data-act="pl-slot" data-date="${date}" data-i="${i}" aria-label="${esc(plSlotName(i))} on ${esc(dMed(date))}: ${x ? esc(x.meal) : 'empty'}"><i>${esc(plSlotName(i))}</i><span>${x ? esc(x.meal) + (x.sv !== 1 ? ` x${r2(x.sv)}` : '') : '+'}</span></button>`;
     }
     h += '</div>';
   }
@@ -90,6 +90,7 @@ function plTopHtml(s) {
     <div class="pl-top">${rows.map(([n, b]) => `<div class="pl-tr"><span>${esc(n)}</span><span class="sub">${b.n} ${b.n === 1 ? 'time' : 'times'}</span><b>${money(b.cost)}</b><i style="width:${s.cost > 0 ? Math.max(2, Math.round(b.cost / s.cost * 100)) : 0}%"></i></div>`).join('')}</div></section>`;
 }
 function planView() {
+  PL.pending = null;
   const ym = plMonth(), s = plSummary(ym), none = !Object.keys(S.meals).length;
   const label = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(new Date(+ym.slice(0, 4), +ym.slice(5) - 1, 1, 12));
   return `<div class="titlerow"><h1 class="h1" id="h1" tabindex="-1">Month plan</h1>
@@ -106,7 +107,7 @@ function planView() {
 /* ---------- picking a meal for a slot ---------- */
 function plSlotPreview() {
   const el = $('#pl-prev'); if (!el) return;
-  const m = S.meals[$('#pl-meal').value], sv = num($('#pl-sv').value);
+  const m = $('#pl-meal') && S.meals[$('#pl-meal').value], sv = num($('#pl-sv').value);
   if (!m || !(sv > 0)) { el.textContent = ''; return; }
   const t = plSlotStats({ meal: $('#pl-meal').value, sv }, $('#pl-form').dataset.date);
   el.textContent = `${money(t.cost)}${t.noPrice ? ' (an ingredient has no price)' : ''}, ${n0(t.k)} kcal, ${n0(t.p)} g protein`;
@@ -114,28 +115,29 @@ function plSlotPreview() {
 function plOpenSlot(date, i) {
   const names = Object.keys(S.meals).sort((a, b) => a.localeCompare(b)), cur = (S.plan.days[date] || [])[i];
   const dlg = $('#dlg'); dlg.classList.remove('wide');
-  if (!names.length) { toast('Build a saved meal first'); location.hash = 'meals'; return; }
   const wk = new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(dObj(date));
   dlg.innerHTML = `<form id="pl-form" data-date="${date}" data-i="${i}" method="dialog">
     <h2 id="dlg-title" style="font-size:20px">${esc(plSlotName(i))}, ${esc(dMed(date))}</h2>
-    <div><label for="pl-meal">Meal</label><select class="field" style="width:100%" id="pl-meal">${names.map(n => `<option${cur && cur.meal === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
-    <div><label for="pl-sv">Servings</label><input class="field" style="width:100%" id="pl-sv" inputmode="decimal" value="${cur ? r2(cur.sv) : 1}"></div>
+    ${names.length ? `<div><label for="pl-meal">Meal</label><select class="field" style="width:100%" id="pl-meal">${names.map(n => `<option${cur && cur.meal === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>` : '<p class="muted" style="font-size:14px">You have no saved meals yet.</p>'}
+    <div class="sub">${names.length ? 'Not in the list? ' : ''}<button type="button" class="btn link" data-act="pl-new" style="min-height:0;padding:0">Create a new meal</button> or <button type="button" class="btn link" data-act="pl-combo" style="min-height:0;padding:0">get combo ideas</button>. It goes into this slot when you save it.</div>
+    ${names.length ? '' : '<div hidden>'}<div><label for="pl-sv">Servings</label><input class="field" style="width:100%" id="pl-sv" inputmode="decimal" value="${cur ? r2(cur.sv) : 1}"></div>
     <div id="pl-prev" class="sub" aria-live="polite"></div>
     <div><label for="pl-rep">Repeat</label><select class="field" style="width:100%" id="pl-rep"><option value="once">Only this day</option><option value="weekday">Every ${esc(wk)} this month</option><option value="all">Every day this month</option></select></div>
     <div id="pl-err" class="sub" style="color:var(--offer-ink)" role="alert"></div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="submit" class="btn primary" style="flex:1">Save</button>${cur ? '<button type="button" class="btn danger" data-act="pl-remove">Remove</button>' : ''}<button type="button" class="btn" data-act="close-dlg">Cancel</button></div>
+    ${names.length ? '' : '</div>'}<div style="display:flex;gap:10px;flex-wrap:wrap">${names.length ? '<button type="submit" class="btn primary" style="flex:1">Save</button>' : ''}${cur ? '<button type="button" class="btn danger" data-act="pl-remove">Remove</button>' : ''}<button type="button" class="btn" data-act="close-dlg">Cancel</button></div>
   </form>`;
   const f = $('#pl-form');
   f.addEventListener('input', plSlotPreview); f.addEventListener('change', plSlotPreview);
   f.addEventListener('submit', ev => {
     ev.preventDefault();
+    if (!$('#pl-meal')) return;
     const meal = $('#pl-meal').value, sv = num($('#pl-sv').value), rep = $('#pl-rep').value;
     if (!S.meals[meal]) { $('#pl-err').textContent = 'Choose a meal.'; return; }
     if (!(sv > 0) || sv > 100) { $('#pl-err').textContent = 'Enter servings above zero.'; return; }
     plFill(date, i, { meal, sv }, rep);
     dlg.close(); render();
   });
-  dlg.showModal(); plSlotPreview(); $('#pl-meal').focus();
+  dlg.showModal(); plSlotPreview(); if ($('#pl-meal')) $('#pl-meal').focus();
 }
 // Sets (or clears, when x is null) one slot, and optionally repeats it over the rest of the month.
 function plFill(date, i, x, rep) {
@@ -247,6 +249,7 @@ function combosView() {
   const r = PL.rule, foods = [...IDX.meta.keys()].sort((a, b) => a.localeCompare(b));
   const fld = (id, label, val, unit) => `<div class="gl-f"><label for="${id}">${label}</label><div class="gl-in"><input class="field" id="${id}" inputmode="decimal" value="${esc(val)}" autocomplete="off"><span>${unit}</span></div></div>`;
   return `<div class="titlerow"><h1 class="h1" id="h1" tabindex="-1">Meal combos</h1><a class="btn sm" href="#plan">Month plan</a></div>
+  ${plPendingHtml()}
   <p class="lede">Set limits and get combinations of your own foods that fit, using the prices and portions you already have. Save one as a meal, then put it in the plan.</p>
   <datalist id="cb-list">${foods.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
   <section class="card pad" aria-label="Combo limits" style="margin-top:16px">
@@ -272,11 +275,26 @@ function plAct(a, d) {
       if (confirm('Remove every planned meal in this month?')) { for (const dt of Object.keys(S.plan.days)) if (dt.startsWith(ym)) delete S.plan.days[dt]; plSave(); render(); toast('Month cleared'); }
       return true;
     }
+    case 'pl-new': case 'pl-combo': {
+      const f = $('#pl-form'); PL.pending = { date: f.dataset.date, i: Number(f.dataset.i) };
+      $('#dlg').close(); location.hash = a === 'pl-new' ? 'meals' : 'combos'; return true;
+    }
+    case 'pl-cancel': PL.pending = null; render(); return true;
+    case 'pm-edit': plCloseMenu(); plOpenSlot(d.date, Number(d.i)); return true;
+    case 'pm-copy': plCloseMenu(); PL.clip = plGet(d.date, Number(d.i)); toast('Copied. Right click a slot and choose Paste.'); return true;
+    case 'pm-paste': plCloseMenu(); if (PL.clip) { plFill(d.date, Number(d.i), PL.clip, 'once'); render(); } return true;
+    case 'pm-weekday': { plCloseMenu(); const x = plGet(d.date, Number(d.i)); if (x) { plFill(d.date, Number(d.i), x, 'weekday'); render(); toast('Repeated every ' + new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(dObj(d.date))); } return true; }
+    case 'pm-next': { plCloseMenu(); const x = plGet(d.date, Number(d.i)); if (x) { plFill(isoAdd(d.date, 1), Number(d.i), x, 'once'); PL.month = isoAdd(d.date, 1).slice(0, 7); render(); toast('Copied to the next day'); } return true; }
+    case 'pm-day': { plCloseMenu(); const x = plGet(d.date, Number(d.i)); if (x) { for (let i = 0; i < S.plan.slots; i++) if (!plGet(d.date, i)) plFill(d.date, i, x, 'once'); render(); } return true; }
+    case 'pm-diary': { plCloseMenu(); const x = plGet(d.date, Number(d.i)); if (x && S.meals[x.meal]) addToDiary(x.meal, d.date, S.meals[x.meal].slot || plSlotName(Number(d.i)), x.sv); return true; }
+    case 'pm-builder': { plCloseMenu(); const x = plGet(d.date, Number(d.i)); if (x && S.meals[x.meal]) { loadMeal(x.meal, false); location.hash = 'meals'; } return true; }
+    case 'pm-remove': plCloseMenu(); plFill(d.date, Number(d.i), null, 'once'); render(); toast('Removed'); return true;
     case 'cb-save': {
       const r = PL.combos[Number(d.i)]; if (!r) return true;
       const name = plComboName(r.items);
       S.meals[name] = { servings: 1, items: r.items.map(x => ({ name: x.name, qty: x.qty, unit: x.unit })) };
       saveAll(); toast(`Saved as "${name}"`);
+      if (PL.pending) { plPlaceSaved(name); return true; }
       const b = $(`[data-act="cb-save"][data-i="${d.i}"]`); if (b) { b.disabled = true; b.textContent = 'Saved'; }
       return true;
     }
@@ -289,3 +307,89 @@ document.addEventListener('change', e => {
   if (t.id === 'cb-n') cbRefresh();
 });
 document.addEventListener('input', e => { if (e.target && e.target.closest && (e.target.closest('#cb-rules') || e.target.id === 'cb-inc')) cbRefresh(); });
+
+/* ---------- slots: pending meal, right click menu, drag and drop ---------- */
+const plGet = (date, i) => (S.plan.days[date] || [])[i] || null;
+// After a meal is saved from a slot's "Create a new meal", put it in that slot and come back to the plan.
+function plPlaceSaved(name) {
+  const p = PL.pending; if (!p) return;
+  PL.pending = null; plFill(p.date, p.i, { meal: name, sv: 1 }, 'once'); PL.month = p.date.slice(0, 7);
+  go('plan'); toast(`${name} is in ${plSlotName(p.i)} on ${dMed(p.date)}`);
+}
+function plPendingHtml() {
+  const p = PL.pending; if (!p) return '';
+  return `<div class="notice" role="status">${IC.info}<div>Save a meal and it goes into ${esc(plSlotName(p.i))} on ${esc(dMed(p.date))}. <button type="button" class="btn link" data-act="pl-cancel" style="min-height:0;padding:0">Cancel</button></div></div>`;
+}
+function plCloseMenu() { const m = $('#plmenu'); if (m) m.remove(); }
+function plOpenMenu(slot, x, y) {
+  plCloseMenu();
+  const date = slot.dataset.date, i = Number(slot.dataset.i), cur = plGet(date, i), ok = cur && S.meals[cur.meal];
+  const wk = new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(dObj(date));
+  const it = (act, label, dis) => `<button type="button" role="menuitem" data-act="${act}" data-date="${date}" data-i="${i}"${dis ? ' disabled' : ''}>${label}</button>`;
+  const items = cur ? [
+    it('pm-edit', 'Change meal or servings'), it('pm-copy', 'Copy'), it('pm-paste', 'Paste here', !PL.clip), '<hr>',
+    it('pm-next', 'Copy to the next day'), it('pm-weekday', `Repeat every ${esc(wk)} this month`), it('pm-day', 'Fill the empty slots of this day with it'), '<hr>',
+    it('pm-diary', 'Add to diary on ' + esc(dMed(date)), !ok), it('pm-builder', 'Open in the meal builder', !ok), '<hr>', it('pm-remove', 'Remove')
+  ] : [it('pm-edit', 'Choose a meal'), it('pm-paste', 'Paste here', !PL.clip)];
+  const m = document.createElement('div');
+  m.id = 'plmenu'; m.className = 'plmenu'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', `${plSlotName(i)}, ${dMed(date)}`);
+  m.innerHTML = items.join('');
+  document.body.appendChild(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
+  m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+  const first = m.querySelector('button:not([disabled])'); if (first) first.focus();
+}
+document.addEventListener('contextmenu', e => {
+  const slot = e.target.closest && e.target.closest('.pl-slot'); if (!slot) { plCloseMenu(); return; }
+  e.preventDefault();
+  const r = slot.getBoundingClientRect();
+  plOpenMenu(slot, e.clientX || r.left, e.clientY || r.bottom);
+});
+document.addEventListener('click', e => { if (!e.target.closest('#plmenu')) plCloseMenu(); }, true);
+document.addEventListener('keydown', e => {
+  const m = $('#plmenu'); if (!m) return;
+  if (e.key === 'Escape') { plCloseMenu(); return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const b = [...m.querySelectorAll('button:not([disabled])')], i = b.indexOf(document.activeElement);
+    b[(i + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length].focus();
+  }
+});
+window.addEventListener('scroll', plCloseMenu, true);
+// A long press opens the same menu on a touch screen.
+let _plLp = 0;
+document.addEventListener('touchstart', e => {
+  const slot = e.target.closest && e.target.closest('.pl-slot'); if (!slot || e.touches.length !== 1) return;
+  const t = e.touches[0]; clearTimeout(_plLp);
+  _plLp = setTimeout(() => { plOpenMenu(slot, t.clientX, t.clientY); slot.dataset.lp = '1'; }, 550);
+}, { passive: true });
+['touchend', 'touchmove', 'touchcancel'].forEach(n => document.addEventListener(n, () => clearTimeout(_plLp), { passive: true }));
+document.addEventListener('click', e => {
+  const slot = e.target.closest && e.target.closest('.pl-slot'); if (slot && slot.dataset.lp) { delete slot.dataset.lp; e.stopImmediatePropagation(); e.preventDefault(); }
+}, true);
+
+// Drag a planned meal onto another slot to move it. Hold Alt or Ctrl to copy. Dropping on a filled slot swaps the two.
+let _plDrag = null;
+document.addEventListener('dragstart', e => {
+  const s = e.target.closest && e.target.closest('.pl-slot'); if (!s || !plGet(s.dataset.date, Number(s.dataset.i))) return;
+  _plDrag = { date: s.dataset.date, i: Number(s.dataset.i) }; plCloseMenu();
+  e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', 'meal plan slot'); s.classList.add('dragging');
+});
+document.addEventListener('dragend', () => { _plDrag = null; $$('.pl-slot.dragging,.pl-slot.drop').forEach(x => x.classList.remove('dragging', 'drop')); });
+document.addEventListener('dragover', e => {
+  const s = _plDrag && e.target.closest && e.target.closest('.pl-slot'); if (!s) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = e.altKey || e.ctrlKey ? 'copy' : 'move';
+  $$('.pl-slot.drop').forEach(x => { if (x !== s) x.classList.remove('drop'); }); s.classList.add('drop');
+});
+document.addEventListener('drop', e => {
+  const s = _plDrag && e.target.closest && e.target.closest('.pl-slot'); if (!s) return;
+  e.preventDefault();
+  const from = _plDrag, to = { date: s.dataset.date, i: Number(s.dataset.i) }; _plDrag = null;
+  if (from.date === to.date && from.i === to.i) { render(); return; }
+  const a = plGet(from.date, from.i), b = plGet(to.date, to.i);
+  if (!a) return;
+  if (e.altKey || e.ctrlKey) plFill(to.date, to.i, a, 'once');
+  else { plFill(to.date, to.i, a, 'once'); plFill(from.date, from.i, b, 'once'); }
+  render(); toast(e.altKey || e.ctrlKey ? 'Copied' : b ? 'Swapped' : 'Moved');
+});

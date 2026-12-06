@@ -1336,3 +1336,13 @@ summary.dz-dots::-webkit-details-marker{display:none}
   .pl-slot i{min-width:76px}
   .pl-slot span{-webkit-line-clamp:1}
 }
+
+/* plan: context menu and drag and drop */
+.plmenu{position:fixed;z-index:1000;min-width:240px;max-width:min(320px,calc(100vw - 16px));background:var(--pop);border:1px solid var(--pop-line);border-radius:8px;padding:4px;box-shadow:0 8px 28px rgba(0,0,0,.18);display:flex;flex-direction:column}
+.plmenu button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:5px;padding:9px 12px;min-height:40px;font-size:14px}
+.plmenu button:hover:not(:disabled),.plmenu button:focus-visible{background:var(--pop-hover)}
+.plmenu button:disabled{color:var(--muted);opacity:.55;cursor:default}
+.plmenu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.pl-slot[draggable=true]{cursor:grab}
+.pl-slot.dragging{opacity:.45}
+.pl-slot.drop{border-style:solid;border-color:var(--brand);background:var(--note);box-shadow:inset 0 0 0 1px var(--brand)}

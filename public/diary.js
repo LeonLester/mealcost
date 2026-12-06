@@ -154,7 +154,7 @@ function mealSection(g, list, day, pos) {
     ${folded ? '' : `<div class="dz-list">${list.map((e, li) => dzItem(e, day, g, li)).join('')}</div>
     ${list.length && mealPref.nut.includes(k) ? mealNutrients(t) : ''}
     ${gotoChips(g, day)}
-    <div class="dz-actions">${list.length ? `<button class="btn sm" data-act="meal-nut" data-key="${esc(k)}" aria-expanded="${mealPref.nut.includes(k)}">${mealPref.nut.includes(k) ? 'Hide nutrients' : 'All nutrients'}</button>` : ''}<button class="btn sm" data-act="log-food" data-date="${day}" data-group="${esc(g)}">${list.length ? 'Add food' : 'Add to ' + esc(g.toLowerCase())}</button><button class="btn link" data-act="copy-prev" data-group="${esc(g)}">Copy from earlier</button></div>`}</section>`;
+    <div class="dz-actions">${list.length ? `<button class="btn sm" data-act="meal-nut" data-key="${esc(k)}" aria-expanded="${mealPref.nut.includes(k)}">${mealPref.nut.includes(k) ? 'Hide nutrients' : 'All nutrients'}</button>` : ''}<button class="btn sm" data-act="log-food" data-date="${day}" data-group="${esc(g)}">${list.length ? 'Add food' : 'Add to ' + esc(g.toLowerCase())}</button>${list.length ? `<button class="btn sm" data-act="save-meal" data-date="${day}" data-group="${esc(g)}">Save as meal</button>` : ''}<button class="btn link" data-act="copy-prev" data-group="${esc(g)}">Copy from earlier</button></div>`}</section>`;
 }
 
 /* ---------- nutrients that come with a Cronometer export ---------- */
@@ -467,6 +467,7 @@ function openServing(name) {
 function diaryAct(a, d) {
   switch (a) {
     case 'serving-size': openServing(d.name); return true;
+    case 'save-meal': openSaveMeal(d.date, d.group); return true;
     case 'week-step': S.day = isoAdd(S.day || todayIso(), 7 * Number(d.dir)); render(); return true;
     case 'copy-to': openCopyTo(d.date); return true;
     case 'gl-set-kcal': glSetKcal(); return true;
@@ -572,4 +573,43 @@ function weightView() {
   return head + `<div class="cols dz-cols"><div class="main2"><section class="card dz-sum"><div class="dz-energy"><div><span class="dz-num">${wShow(last.kg)}</span><span class="dz-unit"> ${wu}, ${esc(dMed(last.date))}</span></div></div>
     <svg class="pchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight over time">${yt}<polyline points="${pts}" class="line"/>${dots}<text x="${pl}" y="${H - 6}" class="tick">${esc(dMed(first.date))}</text><text x="${W - pr}" y="${H - 6}" text-anchor="end" class="tick">${esc(dMed(last.date))}</text></svg></section></div>
     <aside class="side"><section class="card dz-sum"><div class="dz-costhead"><span>Since ${esc(dMed(first.date))}</span><b>${sh(ch)}</b></div>${wch != null ? `<div class="dz-costline"><span>Last 30 days</span><span>${sh(wch)}</span></div>` : ''}</section><section class="card dz-sum"><h2 style="font-size:17px">History</h2><div style="margin-top:8px">${list}</div></section></aside></div>`;
+}
+
+/* Turns what you logged in one meal of a day into a saved meal, so you can plan it, add it again and compare it on Meals. */
+function savedMealItems(date, group) {
+  const merged = new Map(); let skipped = 0;
+  for (const e of IDX.byDate.get(date) || []) {
+    if (e.group !== group) continue;
+    const unit = e.type === 'count' ? 'item' : e.type === 'volume' ? 'ml' : 'g', name = canon(e.name);
+    if (e.q || !(e.qty > 0) || !IDX.meta.has(name)) { skipped++; continue; }
+    const k = `${name}|${unit}`, cur = merged.get(k);
+    if (cur) cur.qty = r2(cur.qty + e.qty); else merged.set(k, { name, qty: r2(e.qty), unit });
+  }
+  return { items: [...merged.values()], skipped };
+}
+function openSaveMeal(date, group) {
+  const { items, skipped } = savedMealItems(date, group);
+  if (!items.length) { toast('Nothing in this meal can be saved. Quick-added calories have no foods.'); return; }
+  const dlg = $('#dlg'); dlg.classList.remove('wide');
+  const slot = MEAL_SLOTS.find(x => mkey(x) === mkey(group)) || '';
+  let nm = `${group}, ${dFmt(date, { day: 'numeric', month: 'short' })}`;
+  for (let i = 2; S.meals[nm]; i++) nm = `${group}, ${dFmt(date, { day: 'numeric', month: 'short' })} ${i}`;
+  dlg.innerHTML = `<form id="smform" method="dialog">
+    <h2 id="dlg-title" style="font-size:20px">Save as a meal</h2>
+    <p class="muted" style="font-size:14px">Saves the ${items.length} ${items.length === 1 ? 'food' : 'foods'} you logged for ${esc(group.toLowerCase())} on ${esc(dMed(date))} as a fixed meal on the Meals page.${skipped ? ` ${skipped} ${skipped === 1 ? 'line' : 'lines'} without a food (quick add) ${skipped === 1 ? 'is' : 'are'} left out.` : ''}</p>
+    <ul class="pl-items">${items.map(i => `<li>${esc(String(i.qty))} ${i.unit === 'item' ? (i.qty === 1 ? 'item' : 'items') : i.unit} ${esc(i.name)}</li>`).join('')}</ul>
+    <div><label for="smn">Name</label><input class="field" style="width:100%" id="smn" value="${esc(nm)}" autocomplete="off"></div>
+    <div><label for="sms">My go-to for</label><select class="field" style="width:100%" id="sms"><option value="">Not a go-to</option>${MEAL_SLOTS.map(x => `<option${x === slot ? ' selected' : ''}>${x}</option>`).join('')}</select></div>
+    <div id="smerr" class="sub" style="color:var(--offer-ink)" role="alert"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="submit" class="btn primary" style="flex:1">Save meal</button><button type="button" class="btn" data-act="close-dlg">Cancel</button></div>
+  </form>`;
+  $('#smform').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const name = $('#smn').value.trim().replace(/\s+/g, ' ');
+    if (!name) { $('#smerr').textContent = 'Give the meal a name.'; return; }
+    if (S.meals[name]) { $('#smerr').textContent = 'A meal with this name already exists. Choose another name.'; return; }
+    S.meals[name] = { servings: 1, slot: $('#sms').value, items };
+    saveAll(); dlg.close(); render(); toast(`Saved "${name}" on the Meals page`);
+  });
+  dlg.showModal(); $('#smn').select();
 }
