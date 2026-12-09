@@ -28,7 +28,7 @@ jobs:
       - run: npm ci
       - name: Install browser
         run: |
-          pip install playwright
+          pip install playwright openpyxl
           playwright install --with-deps chromium
       - name: App tests
         run: python3 tests/test_app.py

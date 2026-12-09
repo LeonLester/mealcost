@@ -1,4 +1,4 @@
-"""End-to-end checks. Run: python3 tests/test_app.py  (needs: pip install playwright && playwright install chromium)"""
+"""End-to-end checks. Run: python3 tests/test_app.py  (needs: pip install playwright openpyxl && playwright install chromium)"""
 import os, re, subprocess, sys, time, tempfile, struct
 from playwright.sync_api import sync_playwright
 
