@@ -953,6 +953,18 @@ try:
         pl.locator('#shtbl tbody tr', has=pl.locator('input[data-sc=name][value=Tofu]')).locator('[data-act=sh-del]').click()
         check('a row can be removed', pl.locator('#shtbl tbody tr').count() == 3)
         pl.click('[data-act=sh-sort][data-v=cpc]'); check('clicking a column header sorts by it', float(pl.locator('#shtbl tbody tr').nth(0).locator('[data-m=cpc]').inner_text()) >= float(pl.locator('#shtbl tbody tr').nth(1).locator('[data-m=cpc]').inner_text()))
+        # protein quality: share of calories from protein, protein per 100 kcal, lean protein and a rating
+        _row = lambda n: pl.locator('#shtbl tbody tr', has=pl.locator('input[data-sc=name][value*="%s"]' % n))
+        check('table shows protein share of calories', _row('Chicken').locator('[data-m=pshare]').inner_text() == '75%' and _row('Rice').locator('[data-m=pshare]').inner_text() == '8%', (_row('Chicken').locator('[data-m=pshare]').inner_text(), _row('Rice').locator('[data-m=pshare]').inner_text()))
+        check('table shows protein per 100 kcal', _row('Chicken').locator('[data-m=p100k]').inner_text() == '18.8', _row('Chicken').locator('[data-m=p100k]').inner_text())
+        check('rice is rated a weak protein source and chicken an excellent one', _row('Rice').locator('[data-m=rate]').inner_text() == 'Weak' and _row('Chicken').locator('[data-m=rate]').inner_text() == 'Excellent')
+        pl.click('#shtbl [data-act=sh-sort][data-v=lean]')
+        check('lean protein ranks chicken first and rice last', 'Chicken' in pl.locator('#shtbl tbody tr').nth(0).locator('input[data-sc=name]').input_value() and 'Rice' in pl.locator('#shtbl tbody tr').nth(2).locator('input[data-sc=name]').input_value())
+        pl.click('[data-act=sh-sort][data-v=cpc]'); pl.click('[data-act=sh-min][data-v="30"]')
+        check('the protein share filter puts weak sources last and dims them', 'Rice' in pl.locator('#shtbl tbody tr').nth(2).locator('input[data-sc=name]').input_value() and _row('Rice').get_attribute('class') == 'sh-low')
+        pl.click('[data-act=sh-view][data-v=list]'); pl.wait_for_selector('.sh-list')
+        check('list view shows the rating too', 'Weak protein source' in pl.locator('.sh-row.sh-low').inner_text())
+        pl.click('[data-act=sh-view][data-v=table]'); pl.click('[data-act=sh-min][data-v="0"]'); pl.wait_for_selector('#shtbl')
         # export and import: CSV, Excel, a sheet like the owner's, and foods from the logs
         import openpyxl, csv as _csv
         with pl.expect_download() as dl_: pl.click('[data-act=sh-csv]')

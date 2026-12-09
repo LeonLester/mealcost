@@ -4,10 +4,10 @@
 'use strict';
 
 // app.js loads after this file, so the saved list is read the first time the page opens.
-const SH = { items: null, sort: 'ppc', draft: null, busy: '', msg: '', worker: null, view: '', io: '', logQ: '', logSel: new Set(), q: '', sug: [], sugBusy: false, sugMsg: '', seq: 0, timer: 0 };
-const SH_SORTS = [['ppc', 'Protein per'], ['cpc', 'Carbs per'], ['fpc', 'Fat per'], ['bpc', 'Fiber per'], ['kpc', 'Calories per'], ['p100k', 'Protein per 100 kcal'], ['per100', 'Price per 100 g']];
+const SH = { items: null, sort: 'ppc', draft: null, busy: '', msg: '', worker: null, view: '', io: '', logQ: '', logSel: new Set(), q: '', sug: [], sugBusy: false, sugMsg: '', seq: 0, timer: 0, min: 0 };
+const SH_SORTS = [['ppc', 'Protein per'], ['cpc', 'Carbs per'], ['fpc', 'Fat per'], ['bpc', 'Fiber per'], ['kpc', 'Calories per'], ['p100k', 'Protein per 100 kcal'], ['pshare', 'Protein % of calories'], ['lean', 'Lean protein per'], ['per100', 'Price per 100 g']];
 const SH_MACRO = { ppc: 'protein', cpc: 'carbs', fpc: 'fat', bpc: 'fiber' };
-const shSave = () => { store.set('shop', SH.items); store.set('shopSort', SH.sort); store.set('shopView', SH.view); };
+const shSave = () => { store.set('shop', SH.items); store.set('shopSort', SH.sort); store.set('shopView', SH.view); store.set('shopMin', SH.min); };
 const shNew = () => ({ id: '', name: '', basis: '100', kcal: '', pro: '', carb: '', fat: '', fiber: '', pack: '', price: '', src: '' });
 
 /* ---------- numbers ---------- */
@@ -26,15 +26,23 @@ function shMetrics(it) {
     cpc: pp('carb'), fpc: pp('fat'), bpc: pp('fiber'),
     kpc: pk ? kcalPack / it.price : 0,
     p100k: it.kcal > 0 ? it.pro / it.kcal * 100 : 0,
+    pshare: it.kcal > 0 ? Math.min(100, it.pro * 4 / it.kcal * 100) : 0,
+    lean: pk && it.kcal > 0 ? proPack / it.price * Math.min(1, it.pro * 4 / it.kcal) : 0,
     per100: pk ? it.price / it.pack * 100 : 0,
     costPro: pk && proPack > 0 ? it.price / proPack * 100 : 0,
     proPack, kcalPack
   };
 }
-const shVal = (it, key) => { const m = shMetrics(it); return key === 'per100' ? (m.ok ? m.per100 : Infinity) : (key === 'p100k' ? m.p100k : m.ok ? m[key] : -1); };
+// Protein share of calories and protein per 100 kcal need no price. Everything else needs a price and a pack size.
+const SH_FREE = ['p100k', 'pshare'];
+// How good a protein source a food is, from the share of its calories that come from protein.
+const SH_RATES = [[50, 'Excellent'], [30, 'Good'], [15, 'Fair'], [0.01, 'Weak']];
+const shRate = ps => (SH_RATES.find(([t]) => ps >= t) || ['', ''])[1];
+const shLow = it => SH.min > 0 && shMetrics(it).pshare < SH.min; // below the chosen minimum protein share
+const shVal = (it, key) => { const m = shMetrics(it); return key === 'per100' ? (m.ok ? m.per100 : Infinity) : (SH_FREE.includes(key) ? m[key] : m.ok ? m[key] : -1); };
 const shRanked = () => {
   const lowBest = SH.sort === 'per100';
-  return [...SH.items].sort((a, b) => lowBest ? shVal(a, SH.sort) - shVal(b, SH.sort) : shVal(b, SH.sort) - shVal(a, SH.sort));
+  return [...SH.items].sort((a, b) => (shLow(a) - shLow(b)) || (lowBest ? shVal(a, SH.sort) - shVal(b, SH.sort) : shVal(b, SH.sort) - shVal(a, SH.sort)));
 };
 const shFmt = v => v >= 100 ? String(Math.round(v)) : v >= 10 ? String(r1(v)) : String(Math.round(v * 100) / 100);
 
@@ -105,37 +113,47 @@ async function shOcr(file) {
 /* ---------- editable table ---------- */
 // Editable columns hold the product as typed (macros per 100 g). Computed columns show what you get per currency unit.
 const SH_EDIT = [['name', 'Name', 'text'], ['price', 'Price', 'num'], ['pack', 'Pack (g)', 'num'], ['pro', 'Protein /100 g', 'num'], ['carb', 'Carbs /100 g', 'num'], ['fat', 'Fat /100 g', 'num'], ['fiber', 'Fiber /100 g', 'num'], ['kcal', 'Kcal /100 g', 'num']];
-const SH_CALC = [['per100', 'Price / kg'], ['ppc', 'Protein'], ['cpc', 'Carbs'], ['fpc', 'Fat'], ['bpc', 'Fiber'], ['kpc', 'Kcal']]; // computed columns
-const shCalcText = (m, k) => !m.ok ? '' : k === 'per100' ? money(m.per100 * 10) : shFmt(m[k]);
-// The best value of each computed column, among the rows that have a price and a pack size.
+const SH_CALC = [['per100', 'Price / kg'], ['ppc', 'Protein'], ['cpc', 'Carbs'], ['fpc', 'Fat'], ['bpc', 'Fiber'], ['kpc', 'Kcal'], ['p100k', 'Protein / 100 kcal'], ['pshare', 'Protein % of kcal'], ['lean', 'Lean protein'], ['rate', 'Protein source']]; // computed columns
+const shCalcText = (m, k) => k === 'rate' ? shRate(m.pshare) : k === 'pshare' ? (m.pshare > 0 ? Math.round(m.pshare) + '%' : '') : k === 'p100k' ? (m.p100k > 0 ? shFmt(m.p100k) : '') : !m.ok ? '' : k === 'per100' ? money(m.per100 * 10) : shFmt(m[k]);
+const shMark = (m, k, bestOf) => (k === 'rate' ? (m.pshare > 0 ? ' r-' + shRate(m.pshare).toLowerCase() : '') : (SH_FREE.includes(k) || m.ok) && bestOf[k] != null && m[k] === bestOf[k] ? ' best' : '');
+// The best value of each computed column. Rows below the minimum protein share do not count.
 function shBestOf() {
-  const out = {}, ok = SH.items.map(shMetrics).filter(m => m.ok);
-  for (const [k] of SH_CALC) { const vs = ok.map(m => m[k]).filter(v => v > 0); out[k] = vs.length > 1 ? (k === 'per100' ? Math.min(...vs) : Math.max(...vs)) : null; }
+  const out = {}, all = SH.items.filter(i => !shLow(i)).map(shMetrics), paid = all.filter(m => m.ok);
+  for (const [k] of SH_CALC) {
+    if (k === 'rate') continue;
+    const vs = (SH_FREE.includes(k) ? all : paid).map(m => m[k]).filter(v => v > 0);
+    out[k] = vs.length > 1 ? (k === 'per100' ? Math.min(...vs) : Math.max(...vs)) : null;
+  }
   return out;
 }
 // Column order: what you type sits next to what it gives you per currency unit, so the answer is always on screen.
-const SH_ORDER = ['name', 'price', 'pack', 'pro', 'per100', 'ppc', 'carb', 'cpc', 'fat', 'fpc', 'fiber', 'bpc', 'kcal', 'kpc'];
+const SH_ORDER = ['name', 'price', 'pack', 'pro', 'per100', 'ppc', 'carb', 'cpc', 'fat', 'fpc', 'fiber', 'bpc', 'kcal', 'kpc', 'lean', 'pshare', 'p100k', 'rate'];
+const shKey = k => k === 'rate' ? 'pshare' : k; // the rating column sorts by protein share
+const shUnit = (k, sym) => ({ per100: '', kpc: ` per ${sym}`, p100k: ' g', pshare: '', rate: '' }[k] ?? ` g/${sym}`);
+const SH_HINT = { p100k: 'Grams of protein per 100 kcal', pshare: 'Share of the calories that come from protein (4 kcal per gram)', lean: 'Protein per currency unit, scaled by the share of calories from protein. Cheap protein that comes with a lot of other calories scores low.', rate: 'Excellent: 50% of calories or more from protein. Good: 30 to 49%. Fair: 15 to 29%. Weak: under 15%.' };
+const shMinBar = () => `<div class="sh-minbar"><span id="sh-minl">Protein source filter: foods with less than this share of calories from protein go last</span><div class="af-tabs" role="group" aria-labelledby="sh-minl">${[[0, 'Any'], [15, '15%+'], [30, '30%+'], [50, '50%+']].map(([v, l]) => `<button type="button" class="chip" data-act="sh-min" data-v="${v}" aria-pressed="${SH.min === v}">${l}</button>`).join('')}</div></div>`;
 function shTableHtml(sym) {
   const ranked = shRanked(), bestOf = shBestOf(), ed = Object.fromEntries(SH_EDIT.map(c => [c[0], c])), calc = Object.fromEntries(SH_CALC);
   const head = SH_ORDER.map(k => ed[k]
     ? `<th scope="col"${k === 'name' ? ' class="sh-t-name"' : ''}>${k === 'price' ? `${ed[k][1]} (${esc(sym)})` : ed[k][1]}</th>`
-    : `<th scope="col" class="sh-t-calc" aria-sort="${SH.sort === k ? (k === 'per100' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="sh-th" data-act="sh-sort" data-v="${k}" aria-pressed="${SH.sort === k}">${calc[k]}${k === 'per100' ? '' : k === 'kpc' ? ` per ${esc(sym)}` : ` g/${esc(sym)}`}</button></th>`).join('') + '<th scope="col"><span class="sr-only">Remove</span></th>';
+    : `<th scope="col" class="sh-t-calc" aria-sort="${SH.sort === shKey(k) ? (k === 'per100' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="sh-th" data-act="sh-sort" data-v="${shKey(k)}" aria-pressed="${SH.sort === shKey(k)}"${SH_HINT[k] ? ` title="${esc(SH_HINT[k])}"` : ''}>${calc[k]}${shUnit(k, sym)}</button></th>`).join('') + '<th scope="col"><span class="sr-only">Remove</span></th>';
   const cell = (it, [k, l, t]) => {
     const v = k === 'name' ? it.name : it[k] ? String(it[k]) : (k === 'price' || k === 'pack' ? '' : String(it[k] || 0));
     return `<td${k === 'name' ? ' class="sh-t-name"' : ''}><input class="sh-c${t === 'num' ? ' num' : ''}" data-sc="${k}" data-id="${esc(it.id)}" ${t === 'num' ? 'inputmode="decimal"' : 'maxlength="60" autocomplete="off"'} value="${esc(v)}" aria-label="${esc(l)}, ${esc(it.name || 'new row')}"></td>`;
   };
   const rows = ranked.map(it => { const m = shMetrics(it);
-    return `<tr data-row="${esc(it.id)}">${SH_ORDER.map(k => ed[k] ? cell(it, ed[k]) : `<td class="sh-t-calc${m.ok && bestOf[k] != null && m[k] === bestOf[k] ? ' best' : ''}" data-m="${k}">${esc(shCalcText(m, k))}</td>`).join('')}<td><button type="button" class="sh-x" data-act="sh-del" data-id="${esc(it.id)}" aria-label="Remove ${esc(it.name || 'row')}">×</button></td></tr>`; }).join('');
-  return `<div class="card sh-tblwrap"><table class="sh-tbl" id="shtbl"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+    return `<tr${shLow(it) ? ' class="sh-low"' : ''} data-row="${esc(it.id)}">${SH_ORDER.map(k => ed[k] ? cell(it, ed[k]) : `<td class="sh-t-calc${shMark(m, k, bestOf)}" data-m="${k}">${esc(shCalcText(m, k))}</td>`).join('')}<td><button type="button" class="sh-x" data-act="sh-del" data-id="${esc(it.id)}" aria-label="Remove ${esc(it.name || 'row')}">×</button></td></tr>`; }).join('');
+  return `${shMinBar()}<div class="card sh-tblwrap"><table class="sh-tbl" id="shtbl"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>
   <div class="sh-tblbar"><button type="button" class="btn" data-act="sh-addrow">+ Add row</button>${ranked.length ? '<button type="button" class="btn link" data-act="sh-clear">Clear the list</button>' : ''}</div>
-  <p class="muted" style="font-size:13px;margin-top:6px">Edit any cell. Nutrition is per 100 g (protein 18 means 18%). The green columns show what you get per ${esc(sym)}: click one to sort. The best value in each is marked.</p>`;
+  <p class="muted" style="font-size:13px;margin-top:6px">Edit any cell. Nutrition is per 100 g (protein 18 means 18%). The green columns show what you get per ${esc(sym)}: click one to sort. The best value in each is marked. Protein % of kcal is protein grams times 4, divided by calories. Lean protein is protein per ${esc(sym)} scaled by that share, so cheap protein with many other calories (flour) drops down.</p>`;
 }
 // Refresh the computed cells after an edit, without re-ordering the rows under the cursor.
 function shTblRefresh() {
   const bestOf = shBestOf();
   document.querySelectorAll('#shtbl tbody tr').forEach(tr => {
     const it = SH.items.find(i => i.id === tr.dataset.row); if (!it) return; const m = shMetrics(it);
-    tr.querySelectorAll('[data-m]').forEach(td => { const k = td.dataset.m; td.textContent = shCalcText(m, k); td.classList.toggle('best', m.ok && bestOf[k] != null && m[k] === bestOf[k]); });
+    tr.querySelectorAll('[data-m]').forEach(td => { const k = td.dataset.m; td.textContent = shCalcText(m, k); td.className = 'sh-t-calc' + shMark(m, k, bestOf); });
+    tr.classList.toggle('sh-low', shLow(it));
   });
 }
 // Put the rows in rank order once you leave the table, if the order changed.
@@ -147,7 +165,7 @@ function shTblResort() {
 
 /* ---------- view ---------- */
 function shopView() {
-  if (!SH.items) { SH.items = store.get('shop', []); SH.sort = store.get('shopSort', 'ppc'); SH.view = store.get('shopView', 'table'); }
+  if (!SH.items) { SH.items = store.get('shop', []); SH.sort = store.get('shopSort', 'ppc'); SH.view = store.get('shopView', 'table'); SH.min = store.get('shopMin', 0); }
   const d = SH.draft, sym = currencySymbol(), busy = SH.busy;
   const label = (k, l, ph, extra = '') => `<div><label for="sf-${k}">${l}</label><input class="field" id="sf-${k}" data-sf="${k}" inputmode="decimal" placeholder="${ph}" value="${esc(d[k])}"${extra}></div>`;
   const form = d ? `<div class="card pad sh-form" id="shform">
@@ -163,16 +181,17 @@ function shopView() {
     <div id="sf-err" class="sub" style="color:var(--offer-ink)" role="alert"></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn primary" style="flex:1" data-act="sh-save">${d.id ? 'Save' : 'Add to comparison'}</button><button type="button" class="btn" data-act="sh-cancel">Cancel</button>${d.id ? `<button type="button" class="btn link" data-act="sh-del" data-id="${esc(d.id)}">Remove</button>` : ''}</div>
   </div>` : '';
-  const ranked = shRanked(), best = ranked.length && shMetrics(ranked[0]).ok ? ranked[0].id : '';
+  const ranked = shRanked(), best = ranked.length && shMetrics(ranked[0]).ok && !shLow(ranked[0]) ? ranked[0].id : '';
   const top = ranked.length ? shVal(ranked[0], SH.sort) : 0;
-  const main = it => { const m = shMetrics(it); if (SH.sort === 'p100k') return [shFmt(m.p100k), 'g protein per 100 kcal']; if (!m.ok) return ['', 'Add pack size and price']; return SH_MACRO[SH.sort] ? [shFmt(m[SH.sort]), `g ${SH_MACRO[SH.sort]} per ${sym}`] : SH.sort === 'kpc' ? [shFmt(m.kpc), `kcal per ${sym}`] : [money(m.per100), 'per 100 g']; };
+  const main = it => { const m = shMetrics(it); if (SH.sort === 'p100k') return [shFmt(m.p100k), 'g protein per 100 kcal']; if (SH.sort === 'pshare') return [Math.round(m.pshare) + '%', 'of calories from protein']; if (!m.ok) return ['', 'Add pack size and price']; return SH.sort === 'lean' ? [shFmt(m.lean), `lean protein g per ${sym}`] : SH_MACRO[SH.sort] ? [shFmt(m[SH.sort]), `g ${SH_MACRO[SH.sort]} per ${sym}`] : SH.sort === 'kpc' ? [shFmt(m.kpc), `kcal per ${sym}`] : [money(m.per100), 'per 100 g']; };
   const rows = ranked.map((it, i) => {
     const m = shMetrics(it), [big, sm] = main(it), v = shVal(it, SH.sort), w = SH.sort === 'per100' ? (m.ok && v > 0 ? top / v * 100 : 0) : top > 0 && v > 0 ? v / top * 100 : 0;
-    return `<div class="sh-row${it.id === best ? ' best' : ''}"><button type="button" class="sh-main" data-act="sh-edit" data-id="${esc(it.id)}" aria-label="Edit ${esc(it.name)}">
+    return `<div class="sh-row${it.id === best ? ' best' : ''}${shLow(it) ? ' sh-low' : ''}"><button type="button" class="sh-main" data-act="sh-edit" data-id="${esc(it.id)}" aria-label="Edit ${esc(it.name)}">
       <span class="sh-rank">${i + 1}</span>
       <span class="sh-info"><b>${esc(it.name || 'Unnamed')}${it.id === best ? ' <em class="sh-tag">Best</em>' : ''}</b>
       <small>${m.ok ? `${esc(money(it.price))} for ${shFmt(it.pack)} g` : 'No price yet'} · ${shFmt(it.pro)} g protein, ${shFmt(it.kcal)} kcal per 100 g</small>
       <small>${m.ok ? `Per ${esc(sym)}: ${shFmt(m.ppc)} g protein · ${shFmt(m.cpc)} g carbs · ${shFmt(m.fpc)} g fat · ${shFmt(m.bpc)} g fiber` : ''}</small>
+      <small>${m.pshare > 0 ? `${Math.round(m.pshare)}% of calories from protein · ${shFmt(m.p100k)} g per 100 kcal · ${esc(shRate(m.pshare))} protein source` : ''}</small>
       <small>${m.ok && m.costPro ? `${esc(money(m.costPro))} per 100 g protein` : ''}</small>
       <span class="sh-bar" aria-hidden="true"><i style="width:${Math.max(3, Math.min(100, w))}%"></i></span></span>
       <span class="sh-big"><b>${esc(big)}</b><small>${esc(sm)}</small></span></button></div>`;
@@ -198,7 +217,8 @@ function shopView() {
   ${io}
   ${table ? '' : addBlock + logsBlock}
   ${form}
-  ${table ? shTableHtml(sym) + logsBlock + addBlock : ranked.length ? `<div class="af-tabs" role="tablist" aria-label="Rank by">${SH_SORTS.map(([k, l]) => `<button type="button" class="chip" data-act="sh-sort" data-v="${k}" aria-pressed="${SH.sort === k}">${l}${['ppc', 'cpc', 'fpc', 'bpc', 'kpc'].includes(k) ? ' ' + esc(sym) : ''}</button>`).join('')}</div>
+  ${table ? shTableHtml(sym) + logsBlock + addBlock : ranked.length ? `<div class="af-tabs" role="tablist" aria-label="Rank by">${SH_SORTS.map(([k, l]) => `<button type="button" class="chip" data-act="sh-sort" data-v="${k}" aria-pressed="${SH.sort === k}">${l}${['ppc', 'cpc', 'fpc', 'bpc', 'kpc', 'lean'].includes(k) ? ' ' + esc(sym) : ''}</button>`).join('')}</div>
+  ${shMinBar()}
   <div class="card sh-list">${rows}</div>
   <div style="margin-top:14px"><button type="button" class="btn link" data-act="sh-clear">Clear the list</button></div>` : '<p class="muted" style="margin-top:20px">Nothing to compare yet. Add two or more products.</p>'}
   </div>`;
@@ -294,6 +314,7 @@ function shAct(a, d) {
     case 'sh-photo': { const f = $('#sh-file'); if (f) f.click(); return true; }
     case 'sh-cancel': SH.draft = null; render(); return true;
     case 'sh-sort': SH.sort = d.v; shSave(); render(); return true;
+    case 'sh-min': SH.min = num(d.v); shSave(); render(); return true;
     case 'sh-edit': { const it = SH.items.find(i => i.id === d.id); if (!it) return true; SH.draft = { ...shNew(), ...it, basis: '100', kcal: String(it.kcal), pro: String(it.pro), carb: String(it.carb), fat: String(it.fat), fiber: it.fiber ? String(it.fiber) : '', pack: it.pack ? String(it.pack) : '', price: it.price ? String(it.price) : '' }; render(); window.scrollTo(0, 0); return true; }
     case 'sh-del': SH.items = SH.items.filter(i => i.id !== d.id); SH.draft = null; shSave(); render(); return true;
     case 'sh-clear': SH.items = []; SH.draft = null; shSave(); render(); return true;
