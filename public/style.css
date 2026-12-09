@@ -1240,7 +1240,7 @@ summary.dz-dots::-webkit-details-marker{display:none}
 .sh-tbl th.sh-t-calc{background:color-mix(in srgb,var(--brand) 38%,var(--card))}
 .sh-tbl td{padding:0;border-bottom:1px solid var(--line)}
 .sh-tbl tbody tr:last-child td{border-bottom:0}
-.sh-tbl .sh-t-name{position:sticky;left:0;background:var(--card);min-width:190px;z-index:1}
+.sh-tbl .sh-t-name{position:sticky;left:40px;background:var(--card);min-width:190px;z-index:1}
 .sh-tbl th.sh-t-name{z-index:2;background:color-mix(in srgb,var(--brand) 24%,var(--card))}
 .sh-tbl td.sh-t-calc{padding:10px;text-align:right;font-variant-numeric:tabular-nums}
 .sh-tbl td.sh-t-calc.best{font-weight:700;color:var(--brand-ink);background:color-mix(in srgb,var(--brand) 12%,transparent)}
@@ -1436,10 +1436,23 @@ summary.dz-dots::-webkit-details-marker{display:none}
 .lp-opt input{margin-top:4px;accent-color:var(--brand)}
 .lp-opt span{display:flex;flex-direction:column}
 .lp-rm{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
-.sh-minbar{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:14px;color:var(--muted)}
+.sh-minbar .af-tabs,.sh-tools .af-tabs,.sh-lists .af-tabs{margin:0;padding:0}
+.sh-minbar{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:14px;color:var(--muted)}
 .sh-low{opacity:.55}
 .sh-low:focus-within{opacity:1}
 .sh-tbl td.sh-t-calc.r-excellent{font-weight:700;color:var(--brand-ink)}
 .sh-tbl td.sh-t-calc.r-good{color:var(--brand-ink)}
 .sh-tbl td.sh-t-calc.r-weak{color:var(--muted)}
 .sh-tbl td.sh-t-calc[data-m=rate]{text-align:left}
+.sh-lists{margin-top:12px;display:flex;gap:8px 18px;align-items:center;flex-wrap:wrap}.sh-lists .af-tabs{margin:0}
+.sh-lists .chip small{opacity:.7;margin-left:2px}
+.sh-lname{flex:1 1 380px;display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
+.sh-lname label{font-size:14px;color:var(--muted);margin:0;white-space:nowrap}
+.sh-lname .field{width:min(260px,100%)}
+.sh-tools{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.sh-tools .sh-search{flex:1 1 220px;max-width:340px;margin:0}
+.sh-tbl .sh-t-sel{width:40px;min-width:40px;text-align:center;padding:0 8px}
+.sh-tbl .sh-t-sel input{width:18px;height:18px;margin:0;vertical-align:middle}
+.sh-empty{margin:10px 2px 0;font-size:14px}.sh-empty:empty{display:none}
+.sh-tbl .sh-t-sel{position:sticky;left:0;background:var(--card);z-index:1}
+.sh-tbl th.sh-t-sel{z-index:3;background:color-mix(in srgb,var(--brand) 24%,var(--card))}
