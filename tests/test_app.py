@@ -913,6 +913,7 @@ try:
                   '222222222222': {'status': 1, 'product': {'product_name': 'Chicken', 'brands': '', 'quantity': '1 kg', 'nutriments': {'energy-kcal_100g': 165, 'proteins_100g': 31, 'carbohydrates_100g': 0, 'fat_100g': 3.6}}}}
         pl.route('**/world.openfoodfacts.org/api/v2/product/*', lambda r: r.fulfill(status=200, content_type='application/json', body=_json.dumps(_prods.get(r.request.url.split('/product/')[1].split('.json')[0], {'status': 0}))))
         pl.goto(BASE + '#shop'); pl.wait_for_selector('.sh')
+        pl.click('[data-act=sh-view][data-v=list]'); pl.wait_for_selector('.sh-add')
         for code, price in (('111111111111', '2.5'), ('222222222222', '6')):
             pl.fill('#sh-bc', code); pl.click('[data-act=sh-lookup]'); pl.wait_for_selector('#sf-price')
             if code.startswith('1'): check('pack size comes from the barcode data', pl.input_value('#sf-pack') == '450')
@@ -932,6 +933,27 @@ try:
         pl.fill('#sf-pack', '1000'); pl.fill('#sf-price', '2'); pl.click('[data-act=sh-save]')
         pl.click('[data-act=sh-sort][data-v=cpc]')
         check('rice leads carbs per currency unit', 'Rice' in pl.locator('.sh-row').nth(0).inner_text() and '400' in pl.locator('.sh-row').nth(0).inner_text(), pl.locator('.sh-row').all_inner_texts())
+        # editable table view
+        pl.click('[data-act=sh-view][data-v=table]'); pl.wait_for_selector('#shtbl')
+        check('table has a row per product', pl.locator('#shtbl tbody tr').count() == 3)
+        pl.click('#shtbl [data-act=sh-sort][data-v=ppc]')
+        sk = pl.locator('#shtbl tbody tr', has=pl.locator('input[data-sc=name][value*="Skyr"]'))
+        sk.locator('input[data-sc=price]').fill('1'); pl.wait_for_timeout(100)
+        check('editing a price updates the computed protein per currency', sk.locator('[data-m=ppc]').inner_text() == '49.5')
+        check('rows keep their place while you type', 'Chicken' in pl.locator('#shtbl tbody tr').nth(0).locator('input[data-sc=name]').input_value())
+        sk.locator('input[data-sc=price]').fill('0.5'); pl.locator('h1').click(); pl.wait_for_timeout(500)
+        check('rows re-sort once you leave the table', 'Skyr' in pl.locator('#shtbl tbody tr').nth(0).locator('input[data-sc=name]').input_value())
+        pl.locator('#shtbl tbody tr', has=pl.locator('input[data-sc=name][value*="Skyr"]')).locator('input[data-sc=price]').fill('1'); pl.locator('h1').click(); pl.wait_for_timeout(500)
+        pl.click('[data-act=sh-addrow]'); pl.wait_for_selector('#shtbl tbody tr:nth-child(4)')
+        nr = pl.locator('#shtbl tbody tr').last
+        nr.locator('input[data-sc=name]').fill('Tofu'); nr.locator('input[data-sc=price]').fill('2'); nr.locator('input[data-sc=pack]').fill('400'); nr.locator('input[data-sc=pro]').fill('12')
+        check('a new row computes protein per currency', nr.locator('[data-m=ppc]').inner_text() == '24')
+        pl.reload(); pl.wait_for_selector('#shtbl')
+        check('table edits are kept', pl.locator('#shtbl tbody tr').count() == 4 and pl.locator('#shtbl input[data-sc=name][value=Tofu]').count() == 1)
+        pl.locator('#shtbl tbody tr', has=pl.locator('input[data-sc=name][value=Tofu]')).locator('[data-act=sh-del]').click()
+        check('a row can be removed', pl.locator('#shtbl tbody tr').count() == 3)
+        pl.click('[data-act=sh-sort][data-v=cpc]'); check('clicking a column header sorts by it', float(pl.locator('#shtbl tbody tr').nth(0).locator('[data-m=cpc]').inner_text()) >= float(pl.locator('#shtbl tbody tr').nth(1).locator('[data-m=cpc]').inner_text()))
+        pl.click('summary:has-text("Search, scan")')
         pl.set_input_files('#sh-file', os.path.join(here, 'fixtures', 'label.png'))
         for _ in range(90):
             if pl.locator('#sf-kcal').count(): break

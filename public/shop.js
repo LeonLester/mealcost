@@ -4,10 +4,10 @@
 'use strict';
 
 // app.js loads after this file, so the saved list is read the first time the page opens.
-const SH = { items: null, sort: 'ppc', draft: null, busy: '', msg: '', worker: null, q: '', sug: [], sugBusy: false, sugMsg: '', seq: 0, timer: 0 };
+const SH = { items: null, sort: 'ppc', draft: null, busy: '', msg: '', worker: null, view: '', q: '', sug: [], sugBusy: false, sugMsg: '', seq: 0, timer: 0 };
 const SH_SORTS = [['ppc', 'Protein per'], ['cpc', 'Carbs per'], ['fpc', 'Fat per'], ['bpc', 'Fiber per'], ['kpc', 'Calories per'], ['p100k', 'Protein per 100 kcal'], ['per100', 'Price per 100 g']];
 const SH_MACRO = { ppc: 'protein', cpc: 'carbs', fpc: 'fat', bpc: 'fiber' };
-const shSave = () => { store.set('shop', SH.items); store.set('shopSort', SH.sort); };
+const shSave = () => { store.set('shop', SH.items); store.set('shopSort', SH.sort); store.set('shopView', SH.view); };
 const shNew = () => ({ id: '', name: '', basis: '100', kcal: '', pro: '', carb: '', fat: '', fiber: '', pack: '', price: '', src: '' });
 
 /* ---------- numbers ---------- */
@@ -102,9 +102,52 @@ async function shOcr(file) {
   return r.data.text || '';
 }
 
+/* ---------- editable table ---------- */
+// Editable columns hold the product as typed (macros per 100 g). Computed columns show what you get per currency unit.
+const SH_EDIT = [['name', 'Name', 'text'], ['price', 'Price', 'num'], ['pack', 'Pack (g)', 'num'], ['pro', 'Protein /100 g', 'num'], ['carb', 'Carbs /100 g', 'num'], ['fat', 'Fat /100 g', 'num'], ['fiber', 'Fiber /100 g', 'num'], ['kcal', 'Kcal /100 g', 'num']];
+const SH_CALC = [['per100', 'Price / kg'], ['ppc', 'Protein'], ['cpc', 'Carbs'], ['fpc', 'Fat'], ['bpc', 'Fiber'], ['kpc', 'Kcal']]; // computed columns
+const shCalcText = (m, k) => !m.ok ? '' : k === 'per100' ? money(m.per100 * 10) : shFmt(m[k]);
+// The best value of each computed column, among the rows that have a price and a pack size.
+function shBestOf() {
+  const out = {}, ok = SH.items.map(shMetrics).filter(m => m.ok);
+  for (const [k] of SH_CALC) { const vs = ok.map(m => m[k]).filter(v => v > 0); out[k] = vs.length > 1 ? (k === 'per100' ? Math.min(...vs) : Math.max(...vs)) : null; }
+  return out;
+}
+// Column order: what you type sits next to what it gives you per currency unit, so the answer is always on screen.
+const SH_ORDER = ['name', 'price', 'pack', 'pro', 'per100', 'ppc', 'carb', 'cpc', 'fat', 'fpc', 'fiber', 'bpc', 'kcal', 'kpc'];
+function shTableHtml(sym) {
+  const ranked = shRanked(), bestOf = shBestOf(), ed = Object.fromEntries(SH_EDIT.map(c => [c[0], c])), calc = Object.fromEntries(SH_CALC);
+  const head = SH_ORDER.map(k => ed[k]
+    ? `<th scope="col"${k === 'name' ? ' class="sh-t-name"' : ''}>${k === 'price' ? `${ed[k][1]} (${esc(sym)})` : ed[k][1]}</th>`
+    : `<th scope="col" class="sh-t-calc" aria-sort="${SH.sort === k ? (k === 'per100' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="sh-th" data-act="sh-sort" data-v="${k}" aria-pressed="${SH.sort === k}">${calc[k]}${k === 'per100' ? '' : k === 'kpc' ? ` per ${esc(sym)}` : ` g/${esc(sym)}`}</button></th>`).join('') + '<th scope="col"><span class="sr-only">Remove</span></th>';
+  const cell = (it, [k, l, t]) => {
+    const v = k === 'name' ? it.name : it[k] ? String(it[k]) : (k === 'price' || k === 'pack' ? '' : String(it[k] || 0));
+    return `<td${k === 'name' ? ' class="sh-t-name"' : ''}><input class="sh-c${t === 'num' ? ' num' : ''}" data-sc="${k}" data-id="${esc(it.id)}" ${t === 'num' ? 'inputmode="decimal"' : 'maxlength="60" autocomplete="off"'} value="${esc(v)}" aria-label="${esc(l)}, ${esc(it.name || 'new row')}"></td>`;
+  };
+  const rows = ranked.map(it => { const m = shMetrics(it);
+    return `<tr data-row="${esc(it.id)}">${SH_ORDER.map(k => ed[k] ? cell(it, ed[k]) : `<td class="sh-t-calc${m.ok && bestOf[k] != null && m[k] === bestOf[k] ? ' best' : ''}" data-m="${k}">${esc(shCalcText(m, k))}</td>`).join('')}<td><button type="button" class="sh-x" data-act="sh-del" data-id="${esc(it.id)}" aria-label="Remove ${esc(it.name || 'row')}">×</button></td></tr>`; }).join('');
+  return `<div class="card sh-tblwrap"><table class="sh-tbl" id="shtbl"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+  <div class="sh-tblbar"><button type="button" class="btn" data-act="sh-addrow">+ Add row</button>${ranked.length ? '<button type="button" class="btn link" data-act="sh-clear">Clear the list</button>' : ''}</div>
+  <p class="muted" style="font-size:13px;margin-top:6px">Edit any cell. Nutrition is per 100 g (protein 18 means 18%). The green columns show what you get per ${esc(sym)}: click one to sort. The best value in each is marked.</p>`;
+}
+// Refresh the computed cells after an edit, without re-ordering the rows under the cursor.
+function shTblRefresh() {
+  const bestOf = shBestOf();
+  document.querySelectorAll('#shtbl tbody tr').forEach(tr => {
+    const it = SH.items.find(i => i.id === tr.dataset.row); if (!it) return; const m = shMetrics(it);
+    tr.querySelectorAll('[data-m]').forEach(td => { const k = td.dataset.m; td.textContent = shCalcText(m, k); td.classList.toggle('best', m.ok && bestOf[k] != null && m[k] === bestOf[k]); });
+  });
+}
+// Put the rows in rank order once you leave the table, if the order changed.
+function shTblResort() {
+  const tb = $('#shtbl tbody'); if (!tb || tb.contains(document.activeElement)) return;
+  const want = shRanked().map(i => i.id).join(), have = [...tb.children].map(tr => tr.dataset.row).join();
+  if (want !== have) render();
+}
+
 /* ---------- view ---------- */
 function shopView() {
-  if (!SH.items) { SH.items = store.get('shop', []); SH.sort = store.get('shopSort', 'ppc'); }
+  if (!SH.items) { SH.items = store.get('shop', []); SH.sort = store.get('shopSort', 'ppc'); SH.view = store.get('shopView', 'table'); }
   const d = SH.draft, sym = currencySymbol(), busy = SH.busy;
   const label = (k, l, ph, extra = '') => `<div><label for="sf-${k}">${l}</label><input class="field" id="sf-${k}" data-sf="${k}" inputmode="decimal" placeholder="${ph}" value="${esc(d[k])}"${extra}></div>`;
   const form = d ? `<div class="card pad sh-form" id="shform">
@@ -134,10 +177,9 @@ function shopView() {
       <span class="sh-bar" aria-hidden="true"><i style="width:${Math.max(3, Math.min(100, w))}%"></i></span></span>
       <span class="sh-big"><b>${esc(big)}</b><small>${esc(sm)}</small></span></button></div>`;
   }).join('');
-  const canCam = typeof canScan === 'function' && canScan();
-  return `<div class="sh"><div class="titlerow"><h1 class="h1" id="h1" tabindex="-1">Compare products</h1></div>
-  <p class="muted" style="margin-top:6px">Compare foods by what you get per ${esc(sym)}. Search a food (or scan, photograph the label, or type the macros), add the pack size and price, then rank by grams of protein, carbs, fat or fiber per ${esc(sym)}. Nothing here is added to your diary.</p>
-  <div class="card pad sh-add">
+  const canCam = typeof canScan === 'function' && canScan(), table = SH.view !== 'list';
+  const viewTabs = `<div class="af-tabs" role="tablist" aria-label="View">${[['table', 'Table'], ['list', 'List']].map(([k, l]) => `<button type="button" class="chip" data-act="sh-view" data-v="${k}" aria-pressed="${(k === 'table') === table}">${l}</button>`).join('')}</div>`;
+  const addCard = `<div class="card pad sh-add">
     <label for="sh-q">Search a food to fill in the nutrition</label>
     <div class="search sh-search">${IC.search}<input type="search" id="sh-q" autocomplete="off" placeholder="Search your foods, USDA and Open Food Facts" value="${esc(SH.q)}"></div>
     <div id="sh-sug" class="sh-sug" aria-live="polite">${shSugHtml()}</div>
@@ -146,9 +188,14 @@ function shopView() {
     <video id="fvid" playsinline muted hidden></video>
     <div class="sub" id="sh-st" role="status">${esc(busy || SH.msg)}</div>
     <input type="file" id="sh-file" accept="image/*" capture="environment" hidden>
-  </div>
+  </div>`;
+  const addBlock = table ? `<details class="sh-det"${SH.q || d || busy || SH.msg || SH.sug.length ? ' open' : ''}><summary>Search, scan or photograph a product to add</summary>${addCard}</details>` : addCard;
+  return `<div class="sh"><div class="titlerow"><h1 class="h1" id="h1" tabindex="-1">Compare products</h1></div>
+  <p class="muted" style="margin-top:6px">Compare foods by what you get per ${esc(sym)}. Search a food (or scan, photograph the label, or type the macros), add the pack size and price, then rank by grams of protein, carbs, fat or fiber per ${esc(sym)}. Nothing here is added to your diary.</p>
+  ${viewTabs}
+  ${table ? '' : addBlock}
   ${form}
-  ${ranked.length ? `<div class="af-tabs" role="tablist" aria-label="Rank by">${SH_SORTS.map(([k, l]) => `<button type="button" class="chip" data-act="sh-sort" data-v="${k}" aria-pressed="${SH.sort === k}">${l}${['ppc', 'cpc', 'fpc', 'bpc', 'kpc'].includes(k) ? ' ' + esc(sym) : ''}</button>`).join('')}</div>
+  ${table ? shTableHtml(sym) + addBlock : ranked.length ? `<div class="af-tabs" role="tablist" aria-label="Rank by">${SH_SORTS.map(([k, l]) => `<button type="button" class="chip" data-act="sh-sort" data-v="${k}" aria-pressed="${SH.sort === k}">${l}${['ppc', 'cpc', 'fpc', 'bpc', 'kpc'].includes(k) ? ' ' + esc(sym) : ''}</button>`).join('')}</div>
   <div class="card sh-list">${rows}</div>
   <div style="margin-top:14px"><button type="button" class="btn link" data-act="sh-clear">Clear the list</button></div>` : '<p class="muted" style="margin-top:20px">Nothing to compare yet. Add two or more products.</p>'}
   </div>`;
@@ -235,6 +282,11 @@ function shAct(a, d) {
         .catch(e => { stopScan(); if (!/cancel/i.test(String(e && e.message))) shStatus(String(e && e.message || 'Could not open the camera.').slice(0, 140)); });
       return true;
     }
+    case 'sh-view': SH.view = d.v; shSave(); render(); return true;
+    case 'sh-addrow': {
+      const it = { id: String(Date.now()), name: '', kcal: 0, pro: 0, carb: 0, fat: 0, fiber: 0, pack: 0, price: 0, src: '' };
+      SH.items.push(it); shSave(); render(); const f = document.querySelector(`#shtbl input[data-sc=name][data-id="${it.id}"]`); if (f) f.focus(); return true;
+    }
     case 'sh-fill': { const i = SH.sug[Number(d.i)]; if (i) shFill(i); return true; }
     case 'sh-photo': { const f = $('#sh-file'); if (f) f.click(); return true; }
     case 'sh-cancel': SH.draft = null; render(); return true;
@@ -255,5 +307,16 @@ function shAct(a, d) {
   return false;
 }
 // Keep what is typed, and the photo picked.
+document.addEventListener('input', e => {
+  const c = e.target && e.target.dataset && e.target.dataset.sc;
+  if (c && SH.items) { const it = SH.items.find(i => i.id === e.target.dataset.id); if (it) { it[c] = c === 'name' ? e.target.value.slice(0, 60) : Math.max(0, num(e.target.value)); shSave(); shTblRefresh(); } return; }
+});
+document.addEventListener('focusout', e => { if (e.target && e.target.dataset && e.target.dataset.sc) setTimeout(shTblResort, 200); });
+document.addEventListener('keydown', e => {
+  // Enter moves down a row, like a spreadsheet.
+  if (e.key !== 'Enter' || !e.target || !e.target.dataset || !e.target.dataset.sc) return;
+  const tr = e.target.closest('tr'), next = tr && tr.nextElementSibling, col = e.target.dataset.sc;
+  e.preventDefault(); const t = next && next.querySelector(`input[data-sc=${col}]`); if (t) { t.focus(); t.select(); } else e.target.blur();
+});
 document.addEventListener('input', e => { if (e.target && e.target.id === 'sh-q') shSearch(e.target.value); const k = e.target && e.target.dataset && e.target.dataset.sf; if (k && SH.draft) SH.draft[k] = e.target.value; });
 document.addEventListener('change', e => { if (e.target && e.target.id === 'sh-file') { const f = e.target.files[0]; e.target.value = ''; shRead(f); } });
