@@ -953,6 +953,42 @@ try:
         pl.locator('#shtbl tbody tr', has=pl.locator('input[data-sc=name][value=Tofu]')).locator('[data-act=sh-del]').click()
         check('a row can be removed', pl.locator('#shtbl tbody tr').count() == 3)
         pl.click('[data-act=sh-sort][data-v=cpc]'); check('clicking a column header sorts by it', float(pl.locator('#shtbl tbody tr').nth(0).locator('[data-m=cpc]').inner_text()) >= float(pl.locator('#shtbl tbody tr').nth(1).locator('[data-m=cpc]').inner_text()))
+        # export and import: CSV, Excel, a sheet like the owner's, and foods from the logs
+        import openpyxl, csv as _csv
+        with pl.expect_download() as dl_: pl.click('[data-act=sh-csv]')
+        _p = dl_.value.path(); _rows = list(_csv.reader(open(_p, encoding='utf-8-sig')))
+        check('CSV export has the headings and one row per product', _rows[0][0] == 'Name' and _rows[0][5].startswith('Protein g/') and len(_rows) == 4, _rows[:2])
+        with pl.expect_download() as dl_: pl.click('[data-act=sh-xlsx]')
+        _x = os.path.join(tempfile.gettempdir(), 'mc_out.xlsx'); dl_.value.save_as(_x); wb_ = openpyxl.load_workbook(_x); ws_ = wb_.active
+        check('Excel export opens and has formulas for the computed columns', ws_['A1'].value == 'Name' and ws_.max_row == 4 and str(ws_['F2'].value).startswith('=IF(AND(B2>0,C2>0)'), (ws_['A1'].value, ws_['F2'].value, ws_.max_row))
+        wbv_ = openpyxl.load_workbook(_x, data_only=True).active
+        check('Excel export carries the computed values', wbv_['F2'].value is not None and abs(float(wbv_['F2'].value) - float(_rows[1][5])) < 0.01)
+        # a sheet like the owner's: weight in kg, protein as a percent, computed columns ignored
+        _sheet = os.path.join(tempfile.gettempdir(), 'mc_sheet.csv')
+        open(_sheet, 'w').write('Name,price,weight (kg),protein %,price per kg,protein / kg,g of pro / eur\nfatty pork,2.04,1,0.18,2.04,180,88.24\n4fitness casein,18.8,1,0.8,18.8,800,42.55\ntvaroh,2.86,1,0.11,2.86,110,38.46\n')
+        pl.set_input_files('#sh-imp', _sheet); pl.wait_for_selector('#sh-io:has-text("Imported")')
+        check('importing a sheet like the owner\'s adds the rows', pl.locator('#shtbl input[data-sc=name][value="fatty pork"]').count() == 1)
+        _fp = pl.locator('#shtbl tbody tr', has=pl.locator('input[data-sc=name][value="fatty pork"]'))
+        check('kg becomes grams and protein % becomes per 100 g', _fp.locator('input[data-sc=pack]').input_value() == '1000' and _fp.locator('input[data-sc=pro]').input_value() == '18' and _fp.locator('[data-m=ppc]').inner_text() == '88.2')
+        # an Excel file made by another program (compressed)
+        _xl = os.path.join(tempfile.gettempdir(), 'mc_in.xlsx'); wbn = openpyxl.Workbook(); wsn = wbn.active
+        wsn.append(['Food', 'Cost', 'Pack (g)', 'Protein', 'Carbs', 'Fat', 'Fiber', 'Calories']); wsn.append(['Lentils', 1.5, 500, 24, 60, 1.5, 11, 350]); wsn.append(['Oats', 1.2, 1000, 13, 66, 7, 10, 380]); wbn.save(_xl)
+        pl.set_input_files('#sh-imp', _xl); pl.wait_for_selector('#sh-io:has-text("mc_in.xlsx")')
+        _le = pl.locator('#shtbl tbody tr', has=pl.locator('input[data-sc=name][value=Lentils]'))
+        check('an Excel file from another program imports', _le.count() == 1 and _le.locator('input[data-sc=carb]').input_value() == '60' and _le.locator('[data-m=ppc]').inner_text() == '80', _le.count())
+        # the owner's own export round-trips
+        with pl.expect_download() as dl_: pl.click('[data-act=sh-xlsx]')
+        _back = os.path.join(tempfile.gettempdir(), 'mc_back.xlsx'); dl_.value.save_as(_back); _n0 = pl.locator('#shtbl tbody tr').count()
+        pl.click('[data-act=sh-clear]'); check('the list can be cleared', pl.locator('#shtbl tbody tr').count() == 0)
+        pl.set_input_files('#sh-imp', _back); pl.wait_for_selector('#shtbl tbody tr')
+        check('our own Excel export imports back with every row', pl.locator('#shtbl tbody tr').count() == _n0, (pl.locator('#shtbl tbody tr').count(), _n0))
+        # foods from the logs
+        pl.click('[data-act=sh-clear]'); pl.wait_for_selector('#sh-logsdet[open]')
+        check('the logs picker lists logged foods with price per kg', pl.locator('.sh-logrow').count() >= 5 and '/kg' in pl.inner_text('#sh-loglist'))
+        pl.locator('.sh-logrow input').nth(0).check(); pl.locator('.sh-logrow input').nth(1).check(); pl.click('[data-act=sh-logadd]')
+        check('selected logged foods become rows', pl.locator('#shtbl tbody tr').count() == 2 and pl.locator('#shtbl input[data-sc=pack][value="1000"]').count() == 2)
+        pl.click('#sh-logsdet summary'); pl.click('[data-act=sh-logpriced]')
+        check('add all priced foods from the logs', pl.locator('#shtbl tbody tr').count() > 4)
         pl.click('summary:has-text("Search, scan")')
         pl.set_input_files('#sh-file', os.path.join(here, 'fixtures', 'label.png'))
         for _ in range(90):

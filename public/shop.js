@@ -4,7 +4,7 @@
 'use strict';
 
 // app.js loads after this file, so the saved list is read the first time the page opens.
-const SH = { items: null, sort: 'ppc', draft: null, busy: '', msg: '', worker: null, view: '', q: '', sug: [], sugBusy: false, sugMsg: '', seq: 0, timer: 0 };
+const SH = { items: null, sort: 'ppc', draft: null, busy: '', msg: '', worker: null, view: '', io: '', logQ: '', logSel: new Set(), q: '', sug: [], sugBusy: false, sugMsg: '', seq: 0, timer: 0 };
 const SH_SORTS = [['ppc', 'Protein per'], ['cpc', 'Carbs per'], ['fpc', 'Fat per'], ['bpc', 'Fiber per'], ['kpc', 'Calories per'], ['p100k', 'Protein per 100 kcal'], ['per100', 'Price per 100 g']];
 const SH_MACRO = { ppc: 'protein', cpc: 'carbs', fpc: 'fat', bpc: 'fiber' };
 const shSave = () => { store.set('shop', SH.items); store.set('shopSort', SH.sort); store.set('shopView', SH.view); };
@@ -189,13 +189,16 @@ function shopView() {
     <div class="sub" id="sh-st" role="status">${esc(busy || SH.msg)}</div>
     <input type="file" id="sh-file" accept="image/*" capture="environment" hidden>
   </div>`;
+  const io = `<div class="sh-toolbar">${viewTabs}<div class="sh-io"><button type="button" class="btn sm" data-act="sh-import">Import</button><button type="button" class="btn sm" data-act="sh-csv">Export CSV</button><button type="button" class="btn sm" data-act="sh-xlsx">Export Excel</button></div><input type="file" id="sh-imp" accept=".csv,.tsv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div><p class="sub" id="sh-io" role="status">${esc(SH.io)}</p>`;
+  const nLogs = typeof shioLogFoods === 'function' ? shioLogFoods().length : 0;
+  const logsBlock = nLogs ? `<details class="sh-det" id="sh-logsdet"${!SH.items.length || SH.logQ || SH.logSel.size ? ' open' : ''}><summary>Add from my logs (${nLogs} foods)</summary><div class="card pad"><div class="search sh-search">${IC.search}<input type="search" id="sh-lq" autocomplete="off" aria-label="Filter your logged foods" placeholder="Filter your logged foods" value="${esc(SH.logQ)}"></div><div id="sh-loglist">${shioLogHtml()}</div></div></details>` : '';
   const addBlock = table ? `<details class="sh-det"${SH.q || d || busy || SH.msg || SH.sug.length ? ' open' : ''}><summary>Search, scan or photograph a product to add</summary>${addCard}</details>` : addCard;
   return `<div class="sh"><div class="titlerow"><h1 class="h1" id="h1" tabindex="-1">Compare products</h1></div>
   <p class="muted" style="margin-top:6px">Compare foods by what you get per ${esc(sym)}. Search a food (or scan, photograph the label, or type the macros), add the pack size and price, then rank by grams of protein, carbs, fat or fiber per ${esc(sym)}. Nothing here is added to your diary.</p>
-  ${viewTabs}
-  ${table ? '' : addBlock}
+  ${io}
+  ${table ? '' : addBlock + logsBlock}
   ${form}
-  ${table ? shTableHtml(sym) + addBlock : ranked.length ? `<div class="af-tabs" role="tablist" aria-label="Rank by">${SH_SORTS.map(([k, l]) => `<button type="button" class="chip" data-act="sh-sort" data-v="${k}" aria-pressed="${SH.sort === k}">${l}${['ppc', 'cpc', 'fpc', 'bpc', 'kpc'].includes(k) ? ' ' + esc(sym) : ''}</button>`).join('')}</div>
+  ${table ? shTableHtml(sym) + logsBlock + addBlock : ranked.length ? `<div class="af-tabs" role="tablist" aria-label="Rank by">${SH_SORTS.map(([k, l]) => `<button type="button" class="chip" data-act="sh-sort" data-v="${k}" aria-pressed="${SH.sort === k}">${l}${['ppc', 'cpc', 'fpc', 'bpc', 'kpc'].includes(k) ? ' ' + esc(sym) : ''}</button>`).join('')}</div>
   <div class="card sh-list">${rows}</div>
   <div style="margin-top:14px"><button type="button" class="btn link" data-act="sh-clear">Clear the list</button></div>` : '<p class="muted" style="margin-top:20px">Nothing to compare yet. Add two or more products.</p>'}
   </div>`;
@@ -304,7 +307,7 @@ function shAct(a, d) {
       SH.draft = null; SH.msg = it.pack > 0 && it.price > 0 ? '' : 'Add the pack size and price to rank it.'; shSave(); render(); return true;
     }
   }
-  return false;
+  return typeof shioAct === 'function' && shioAct(a);
 }
 // Keep what is typed, and the photo picked.
 document.addEventListener('input', e => {

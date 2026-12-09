@@ -1253,6 +1253,16 @@ summary.dz-dots::-webkit-details-marker{display:none}
 .sh-c:focus{outline:2px solid var(--brand);outline-offset:-2px;background:var(--card)}
 .sh-x{background:none;border:0;font-size:20px;line-height:1;color:var(--muted);cursor:pointer;padding:8px 12px}
 .sh-x:hover{color:var(--offer-ink)}
+.sh-toolbar{display:flex;gap:10px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:14px}
+.sh-toolbar .af-tabs{margin-top:0}
+.sh-io{display:flex;gap:8px;flex-wrap:wrap}
+#sh-io{min-height:1.2em;margin-top:6px}
+.sh-logs{margin-top:10px;max-height:340px;overflow:auto}
+.sh-logrow{display:flex;align-items:center;gap:12px;padding:10px 4px;border-top:1px solid var(--line);cursor:pointer}
+.sh-logrow input{width:20px;height:20px;flex:none}
+.sh-logn{flex:1;min-width:0;display:flex;flex-direction:column;font-weight:600;overflow-wrap:anywhere}
+.sh-logn small,.sh-logp small{font-weight:400;font-size:13px}
+.sh-logp{flex:none;text-align:right;display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
 .sh-tblbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .sh .af-tabs{margin-top:16px}
 .sh-list{margin-top:8px;padding:4px 0}
