@@ -1,0 +1,210 @@
+{
+  "/Users/leo/coding/mealcost/migrations/0001_init.sql": {
+    "mtime": 1794475121.182582,
+    "hash": "6f2b0a829737c247c6bf95510b7a3266"
+  },
+  "/Users/leo/coding/mealcost/migrations/0002_access.sql": {
+    "mtime": 1794680435.2357016,
+    "hash": "c77ec25a1ea79a97c4376c2205866def"
+  },
+  "/Users/leo/coding/mealcost/migrations/0003_rate_limit.sql": {
+    "mtime": 1794683559.1278071,
+    "hash": "d50bd356f2820e1e4c964ee202c551ca"
+  },
+  "/Users/leo/coding/mealcost/migrations/0004_ledger_link.sql": {
+    "mtime": 1794738552.8024173,
+    "hash": "5f5bc05d8bc3e55cdc042379f3e112ba"
+  },
+  "/Users/leo/coding/mealcost/tools/cronometer-sync/sync.mjs": {
+    "mtime": 1795161295.0533886,
+    "hash": "8969589213533267a5ee16d16b138482"
+  },
+  "/Users/leo/coding/mealcost/tests/test_security.py": {
+    "mtime": 1794682092.1364422,
+    "hash": "cc4ad2653bfe3dc591cf6d5227d25779"
+  },
+  "/Users/leo/coding/mealcost/tests/test_sync.py": {
+    "mtime": 1794683559.3136513,
+    "hash": "fbc58f5953d5e2a0e295cf317b03a0ab"
+  },
+  "/Users/leo/coding/mealcost/tests/mock_google.py": {
+    "mtime": 1794475121.2045941,
+    "hash": "98f45cc31157f7b321b71b7c713635b3"
+  },
+  "/Users/leo/coding/mealcost/tests/serve.py": {
+    "mtime": 1794475121.2050383,
+    "hash": "44198a8c26ef7267e81c4214eb9eaa7e"
+  },
+  "/Users/leo/coding/mealcost/tests/test_app.py": {
+    "mtime": 1796857387.467856,
+    "hash": "12d06475f4479d83b4ddae8e9d8f6c0e"
+  },
+  "/Users/leo/coding/mealcost/tests/mock_llama.py": {
+    "mtime": 1794680537.2990463,
+    "hash": "239a4eea52a8d98f67f60f2141d1a095"
+  },
+  "/Users/leo/coding/mealcost/tests/android/smoke.py": {
+    "mtime": 1794603842.018113,
+    "hash": "f7d29e14fbaafee0948413cf2e9c4fbe"
+  },
+  "/Users/leo/coding/mealcost/public/ledger-link.js": {
+    "mtime": 1794738567.8762066,
+    "hash": "8f3fbc256f588a7644ac1583d4cf3144"
+  },
+  "/Users/leo/coding/mealcost/public/addfood.js": {
+    "mtime": 1796829675.2647076,
+    "hash": "5670c50d4d1ea6f1039415f6e1ce160e"
+  },
+  "/Users/leo/coding/mealcost/public/diary.js": {
+    "mtime": 1796567404.7259326,
+    "hash": "e93550b8b7ad8e29b24a10da40b6347b"
+  },
+  "/Users/leo/coding/mealcost/public/grocery.js": {
+    "mtime": 1796563791.6906338,
+    "hash": "e91c4de09bcddccc2b2fd33494aff980"
+  },
+  "/Users/leo/coding/mealcost/public/native.js": {
+    "mtime": 1794680280.5595276,
+    "hash": "e1f026c396eca1b38999d44822245ffb"
+  },
+  "/Users/leo/coding/mealcost/public/planner.js": {
+    "mtime": 1796569682.9788814,
+    "hash": "cd8bea06cbe7866c0740f776d2898644"
+  },
+  "/Users/leo/coding/mealcost/public/sync.js": {
+    "mtime": 1796857277.4288404,
+    "hash": "3083f97b18b1753f123655607248a9cd"
+  },
+  "/Users/leo/coding/mealcost/public/theme.js": {
+    "mtime": 1796556538.3296754,
+    "hash": "b8f1ac1614d073f0231bef66c2383138"
+  },
+  "/Users/leo/coding/mealcost/public/shopio.js": {
+    "mtime": 1796846674.1314852,
+    "hash": "a1377ee49bbad3f811a60149f9e0f55c"
+  },
+  "/Users/leo/coding/mealcost/public/importer.js": {
+    "mtime": 1795161302.5414073,
+    "hash": "905b3b7fe000a806547f52e6ec5811c6"
+  },
+  "/Users/leo/coding/mealcost/public/receipts.js": {
+    "mtime": 1794687595.1522226,
+    "hash": "4e0aca8889488ce3166f6fdfda224667"
+  },
+  "/Users/leo/coding/mealcost/public/autocomplete.js": {
+    "mtime": 1794603842.016253,
+    "hash": "5f3e0f60b6dbf49d637ddcf4ccacb99f"
+  },
+  "/Users/leo/coding/mealcost/public/pantry.js": {
+    "mtime": 1794687595.1504822,
+    "hash": "1f595546f565ce4853d74455d281dcc9"
+  },
+  "/Users/leo/coding/mealcost/public/shop.js": {
+    "mtime": 1796857340.9502335,
+    "hash": "c004fe2e0138855982879cc02aa98129"
+  },
+  "/Users/leo/coding/mealcost/public/more.js": {
+    "mtime": 1796563791.6935332,
+    "hash": "580b4ff5209b9e59ebc7ed5b91760e9a"
+  },
+  "/Users/leo/coding/mealcost/public/app.js": {
+    "mtime": 1796567404.725118,
+    "hash": "1664600caa9a26ae949403734183a9b1"
+  },
+  "/Users/leo/coding/mealcost/public/sw.js": {
+    "mtime": 1796846674.132179,
+    "hash": "a2b67bf5ef4d6a1d89439ffb1a634173"
+  },
+  "/Users/leo/coding/mealcost/public/nutrition.js": {
+    "mtime": 1795020482.550609,
+    "hash": "b152c3566869ee7262f989560e525f10"
+  },
+  "/Users/leo/coding/mealcost/android/capacitor.settings.gradle": {
+    "mtime": 1794603842.013237,
+    "hash": "8b93252232e05bf105f245868691d1bb"
+  },
+  "/Users/leo/coding/mealcost/android/variables.gradle": {
+    "mtime": 1794603842.0138483,
+    "hash": "4b3fce8ea2a515a9d2e47e74757172ec"
+  },
+  "/Users/leo/coding/mealcost/android/build.gradle": {
+    "mtime": 1794603842.0131776,
+    "hash": "682315a426653617c6a74fc12bef55b6"
+  },
+  "/Users/leo/coding/mealcost/android/settings.gradle": {
+    "mtime": 1794603842.01378,
+    "hash": "f6cd925b3f859e23c3d819fe2459e0e4"
+  },
+  "/Users/leo/coding/mealcost/android/app/build.gradle": {
+    "mtime": 1794603842.0055892,
+    "hash": "a1e3690d4f0c1d484f30d4b1df62b803"
+  },
+  "/Users/leo/coding/mealcost/android/app/capacitor.build.gradle": {
+    "mtime": 1794603842.0056503,
+    "hash": "9cf985ff702ef95f8e77b9d1d1afe811"
+  },
+  "/Users/leo/coding/mealcost/android/app/src/main/java/com/coachleonidas/mealcost/AppUpdatePlugin.java": {
+    "mtime": 1794680280.5034945,
+    "hash": "890845cbdb34f1440ad5a2943d938882"
+  },
+  "/Users/leo/coding/mealcost/android/app/src/main/java/com/coachleonidas/mealcost/MainActivity.java": {
+    "mtime": 1794680280.5075881,
+    "hash": "31f4501d4e948c4dc1c9f84d89b598ae"
+  },
+  "/Users/leo/coding/mealcost/scripts/build-web.mjs": {
+    "mtime": 1794603842.0177946,
+    "hash": "5a1941ac18b73ef08e65a62e99ede079"
+  },
+  "/Users/leo/coding/mealcost/src/worker.js": {
+    "mtime": 1795020804.4447234,
+    "hash": "57480523a52e20e2b942e9fcf18267c5"
+  },
+  "/Users/leo/coding/mealcost/README.md": {
+    "mtime": 1794665899.1253843,
+    "hash": "c97b374fc86da05fc406eb6b7f611073"
+  },
+  "/Users/leo/coding/mealcost/HANDOFF.md": {
+    "mtime": 1794694918.6872106,
+    "hash": "4b33cbc692fcd3d2239475846a954662"
+  },
+  "/Users/leo/coding/mealcost/CLAUDE.md": {
+    "mtime": 1796857419.4620934,
+    "hash": "da79aa9343cd2b362206f03762160abc"
+  },
+  "/Users/leo/coding/mealcost/tools/cronometer-sync/README.md": {
+    "mtime": 1795161295.053717,
+    "hash": "4c2b65aedfa11e3dd2059d39f4acaf4c"
+  },
+  "/Users/leo/coding/mealcost/docs/model-server.md": {
+    "mtime": 1794684146.1989944,
+    "hash": "049f07fb1822dd404a13132617c1a5a7"
+  },
+  "/Users/leo/coding/mealcost/public/index.html": {
+    "mtime": 1796846674.1320813,
+    "hash": "a093f4e1f98d6be20d8f2a4864a4052b"
+  },
+  "/Users/leo/coding/mealcost/public/terms.html": {
+    "mtime": 1794475121.202933,
+    "hash": "27cdc6b230631b2ffb4166fe3d426c5c"
+  },
+  "/Users/leo/coding/mealcost/public/ledger-link.html": {
+    "mtime": 1794738567.8737438,
+    "hash": "5cb28181aa2ba0ca388f356e320ce875"
+  },
+  "/Users/leo/coding/mealcost/public/android.html": {
+    "mtime": 1794665899.1274977,
+    "hash": "cd36a1237ef8c7c30d653bf482fb97ca"
+  },
+  "/Users/leo/coding/mealcost/public/privacy.html": {
+    "mtime": 1794665899.1305256,
+    "hash": "f6b2810daf9f3f950387ce86c13c0906"
+  },
+  "/Users/leo/coding/mealcost/fdroid/index.html": {
+    "mtime": 1794603842.0146153,
+    "hash": "80e4193a2a3e60164f70e29447c7172a"
+  },
+  "/Users/leo/coding/mealcost/public/favicon.svg": {
+    "mtime": 1794694687.9435585,
+    "hash": "f0e070da5520b699f2d49f2edc707c2c"
+  }
+}

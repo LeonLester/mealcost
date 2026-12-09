@@ -1,0 +1,35 @@
+# Personal / sensitive data
+*.csv
+client_secret*.json
+meal-cost-*.png
+meal-cost-*.json
+biometrics.csv
+.dev.vars
+
+# Build output, dependencies, tooling state
+node_modules/
+.wrangler/
+.impeccable/
+.codex/
+.claude/
+graphify-out/
+android/app/build/
+android/.gradle/
+android/app/src/main/assets/
+
+# Vendored / minified / binary assets
+public/vendor/
+public/fonts/
+android/app/src/main/res/
+brag-output/
+assets/
+fdroid/metadata/
+package-lock.json
+tools/cronometer-sync/package-lock.json
+tests/fixtures/
+*.png
+*.jpg
+*.webp
+android/gradlew
+android/app/src/androidTest/
+android/app/src/test/

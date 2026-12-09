@@ -1,0 +1,53 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "public/privacy.html"
+        ],
+        "createdAt": "2026-11-13T21:15:32.600Z",
+        "reason": "assistant: pages use only shared theme variables; computed ratios ink 17.8:1, muted 5.0:1, brand 5.0:1 light and 7.7-18:1 dark, so detector cannot resolve CSS variables (not user confirmed)"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "public/android.html"
+        ],
+        "createdAt": "2026-11-13T21:15:32.620Z",
+        "reason": "assistant: pages use only shared theme variables; computed ratios ink 17.8:1, muted 5.0:1, brand 5.0:1 light and 7.7-18:1 dark, so detector cannot resolve CSS variables (not user confirmed)"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "public/index.html"
+        ],
+        "createdAt": "2026-12-06T08:43:09.210Z",
+        "reason": "user confirmed: asked in chat for a cream background because it is a nutrition app"
+      },
+      {
+        "rule": "buried-raster",
+        "value": "*",
+        "files": [
+          "brag-output/work/video.html"
+        ],
+        "createdAt": "2026-12-06T15:12:33.299Z",
+        "reason": "assistant: the logo img starts at opacity 0 inline and render(t) animates it to 1 at 18.1 s; it is fully visible in the final frames (verified in the 19.6 s still)"
+      },
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "brag-output/work/video.html"
+        ],
+        "createdAt": "2026-12-06T15:12:33.317Z",
+        "reason": "assistant: #F7F4EE is the app's own page colour from public/style.css, kept so the video matches the product it shows; not a reflex choice"
+      }
+    ]
+  }
+}
