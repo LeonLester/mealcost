@@ -920,6 +920,18 @@ try:
         rows_ = pl.locator('.sh-row')
         check('compare ranks by protein per currency unit', rows_.count() == 2 and 'Chicken' in rows_.nth(0).inner_text() and '51.7' in rows_.nth(0).inner_text() and '19.8' in rows_.nth(1).inner_text(), rows_.all_inner_texts())
         pl.click('[data-act=sh-sort][data-v=per100]'); check('price per 100 g ranks the cheapest first', 'Skyr' in pl.locator('.sh-row').nth(0).inner_text())
+        # more macros per currency unit, and autofill by searching a food
+        pl.click('[data-act=sh-sort][data-v=cpc]'); check('rank by carbs per currency unit', 'g carbs per' in pl.locator('.sh-row').nth(0).inner_text() and 'Skyr' in pl.locator('.sh-row').nth(0).inner_text(), pl.locator('.sh-row').all_inner_texts())
+        pl.click('[data-act=sh-sort][data-v=fpc]'); check('rank by fat per currency unit', 'Chicken' in pl.locator('.sh-row').nth(0).inner_text())
+        pl.route('**/api/food-search*', lambda r: r.fulfill(status=200, content_type='application/json', body=_json.dumps({'foods': [{'id': 1, 'name': 'Rice, white, dry', 'brand': '', 'kind': 'Generic', 'kcal': 360, 'pro': 7, 'carb': 80, 'fat': 0.6, 'fiber': 1.3}]})))
+        pl.route('**/world.openfoodfacts.org/cgi/search.pl*', lambda r: r.fulfill(status=200, content_type='application/json', body=_json.dumps({'products': []})))
+        pl.fill('#sh-q', 'rice'); pl.wait_for_selector('.sh-sugrow:has-text("Basmati")'); pl.wait_for_selector('.sh-sugrow:has-text("Rice, white, dry")')
+        check('searching a food lists matches', 'Rice, white, dry' in pl.inner_text('#sh-sug'))
+        pl.click('.sh-sugrow:has-text("Rice, white, dry")'); pl.wait_for_selector('#sf-price')
+        check('picking a match fills name and macros', pl.input_value('#sf-name') == 'Rice, white, dry' and pl.input_value('#sf-carb') == '80' and pl.input_value('#sf-pro') == '7' and pl.input_value('#sf-basis') == '100')
+        pl.fill('#sf-pack', '1000'); pl.fill('#sf-price', '2'); pl.click('[data-act=sh-save]')
+        pl.click('[data-act=sh-sort][data-v=cpc]')
+        check('rice leads carbs per currency unit', 'Rice' in pl.locator('.sh-row').nth(0).inner_text() and '400' in pl.locator('.sh-row').nth(0).inner_text(), pl.locator('.sh-row').all_inner_texts())
         pl.set_input_files('#sh-file', os.path.join(here, 'fixtures', 'label.png'))
         for _ in range(90):
             if pl.locator('#sf-kcal').count(): break

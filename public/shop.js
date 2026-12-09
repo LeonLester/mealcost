@@ -4,8 +4,9 @@
 'use strict';
 
 // app.js loads after this file, so the saved list is read the first time the page opens.
-const SH = { items: null, sort: 'ppc', draft: null, busy: '', msg: '', worker: null };
-const SH_SORTS = [['ppc', 'Protein per'], ['kpc', 'Calories per'], ['p100k', 'Protein per 100 kcal'], ['per100', 'Price per 100 g']];
+const SH = { items: null, sort: 'ppc', draft: null, busy: '', msg: '', worker: null, q: '', sug: [], sugBusy: false, sugMsg: '', seq: 0, timer: 0 };
+const SH_SORTS = [['ppc', 'Protein per'], ['cpc', 'Carbs per'], ['fpc', 'Fat per'], ['bpc', 'Fiber per'], ['kpc', 'Calories per'], ['p100k', 'Protein per 100 kcal'], ['per100', 'Price per 100 g']];
+const SH_MACRO = { ppc: 'protein', cpc: 'carbs', fpc: 'fat', bpc: 'fiber' };
 const shSave = () => { store.set('shop', SH.items); store.set('shopSort', SH.sort); };
 const shNew = () => ({ id: '', name: '', basis: '100', kcal: '', pro: '', carb: '', fat: '', fiber: '', pack: '', price: '', src: '' });
 
@@ -18,9 +19,11 @@ function shNorm(d) {
 function shMetrics(it) {
   const pk = it.pack > 0 && it.price > 0;
   const proPack = it.pack > 0 ? it.pro * it.pack / 100 : 0, kcalPack = it.pack > 0 ? it.kcal * it.pack / 100 : 0;
+  const pp = k => pk ? (it[k] || 0) * it.pack / 100 / it.price : 0;
   return {
     ok: pk,
     ppc: pk ? proPack / it.price : 0,
+    cpc: pp('carb'), fpc: pp('fat'), bpc: pp('fiber'),
     kpc: pk ? kcalPack / it.price : 0,
     p100k: it.kcal > 0 ? it.pro / it.kcal * 100 : 0,
     per100: pk ? it.price / it.pack * 100 : 0,
@@ -119,35 +122,83 @@ function shopView() {
   </div>` : '';
   const ranked = shRanked(), best = ranked.length && shMetrics(ranked[0]).ok ? ranked[0].id : '';
   const top = ranked.length ? shVal(ranked[0], SH.sort) : 0;
-  const main = it => { const m = shMetrics(it); if (SH.sort === 'p100k') return [shFmt(m.p100k), 'g protein per 100 kcal']; if (!m.ok) return ['', 'Add pack size and price']; return SH.sort === 'ppc' ? [shFmt(m.ppc), `g protein per ${sym}`] : SH.sort === 'kpc' ? [shFmt(m.kpc), `kcal per ${sym}`] : [money(m.per100), 'per 100 g']; };
+  const main = it => { const m = shMetrics(it); if (SH.sort === 'p100k') return [shFmt(m.p100k), 'g protein per 100 kcal']; if (!m.ok) return ['', 'Add pack size and price']; return SH_MACRO[SH.sort] ? [shFmt(m[SH.sort]), `g ${SH_MACRO[SH.sort]} per ${sym}`] : SH.sort === 'kpc' ? [shFmt(m.kpc), `kcal per ${sym}`] : [money(m.per100), 'per 100 g']; };
   const rows = ranked.map((it, i) => {
     const m = shMetrics(it), [big, sm] = main(it), v = shVal(it, SH.sort), w = SH.sort === 'per100' ? (m.ok && v > 0 ? top / v * 100 : 0) : top > 0 && v > 0 ? v / top * 100 : 0;
     return `<div class="sh-row${it.id === best ? ' best' : ''}"><button type="button" class="sh-main" data-act="sh-edit" data-id="${esc(it.id)}" aria-label="Edit ${esc(it.name)}">
       <span class="sh-rank">${i + 1}</span>
       <span class="sh-info"><b>${esc(it.name || 'Unnamed')}${it.id === best ? ' <em class="sh-tag">Best</em>' : ''}</b>
       <small>${m.ok ? `${esc(money(it.price))} for ${shFmt(it.pack)} g` : 'No price yet'} · ${shFmt(it.pro)} g protein, ${shFmt(it.kcal)} kcal per 100 g</small>
+      <small>${m.ok ? `Per ${esc(sym)}: ${shFmt(m.ppc)} g protein · ${shFmt(m.cpc)} g carbs · ${shFmt(m.fpc)} g fat · ${shFmt(m.bpc)} g fiber` : ''}</small>
       <small>${m.ok && m.costPro ? `${esc(money(m.costPro))} per 100 g protein` : ''}</small>
       <span class="sh-bar" aria-hidden="true"><i style="width:${Math.max(3, Math.min(100, w))}%"></i></span></span>
       <span class="sh-big"><b>${esc(big)}</b><small>${esc(sm)}</small></span></button></div>`;
   }).join('');
   const canCam = typeof canScan === 'function' && canScan();
   return `<div class="sh"><div class="titlerow"><h1 class="h1" id="h1" tabindex="-1">Compare products</h1></div>
-  <p class="muted" style="margin-top:6px">Scan a barcode or photograph the nutrition table, type the price, and see which one gives the most for your money. Nothing here is added to your diary.</p>
+  <p class="muted" style="margin-top:6px">Compare foods by what you get per ${esc(sym)}. Search a food (or scan, photograph the label, or type the macros), add the pack size and price, then rank by grams of protein, carbs, fat or fiber per ${esc(sym)}. Nothing here is added to your diary.</p>
   <div class="card pad sh-add">
-    <div class="sh-btns">${canCam ? '<button type="button" class="btn primary" data-act="sh-scan">Scan barcode</button>' : ''}<button type="button" class="btn${canCam ? '' : ' primary'}" data-act="sh-photo">Photo of nutrition table</button><button type="button" class="btn" data-act="sh-manual">Type it in</button></div>
+    <label for="sh-q">Search a food to fill in the nutrition</label>
+    <div class="search sh-search">${IC.search}<input type="search" id="sh-q" autocomplete="off" placeholder="Search your foods, USDA and Open Food Facts" value="${esc(SH.q)}"></div>
+    <div id="sh-sug" class="sh-sug" aria-live="polite">${shSugHtml()}</div>
+    <div class="sh-btns" style="margin-top:12px">${canCam ? '<button type="button" class="btn primary" data-act="sh-scan">Scan barcode</button>' : ''}<button type="button" class="btn${canCam ? '' : ' primary'}" data-act="sh-photo">Photo of nutrition table</button><button type="button" class="btn" data-act="sh-manual">Type it in</button></div>
     <div class="bcrow" style="margin-top:12px"><input class="field" id="sh-bc" inputmode="numeric" autocomplete="off" aria-label="Barcode number" placeholder="Or type the barcode number"><button type="button" class="btn" data-act="sh-lookup">Look up</button></div>
     <video id="fvid" playsinline muted hidden></video>
     <div class="sub" id="sh-st" role="status">${esc(busy || SH.msg)}</div>
     <input type="file" id="sh-file" accept="image/*" capture="environment" hidden>
   </div>
   ${form}
-  ${ranked.length ? `<div class="af-tabs" role="tablist" aria-label="Rank by">${SH_SORTS.map(([k, l]) => `<button type="button" class="chip" data-act="sh-sort" data-v="${k}" aria-pressed="${SH.sort === k}">${l}${k === 'ppc' || k === 'kpc' ? ' ' + esc(sym) : ''}</button>`).join('')}</div>
+  ${ranked.length ? `<div class="af-tabs" role="tablist" aria-label="Rank by">${SH_SORTS.map(([k, l]) => `<button type="button" class="chip" data-act="sh-sort" data-v="${k}" aria-pressed="${SH.sort === k}">${l}${['ppc', 'cpc', 'fpc', 'bpc', 'kpc'].includes(k) ? ' ' + esc(sym) : ''}</button>`).join('')}</div>
   <div class="card sh-list">${rows}</div>
   <div style="margin-top:14px"><button type="button" class="btn link" data-act="sh-clear">Clear the list</button></div>` : '<p class="muted" style="margin-top:20px">Nothing to compare yet. Add two or more products.</p>'}
   </div>`;
 }
 const shStatus = t => { SH.msg = t; SH.busy = ''; const s = $('#sh-st'); if (s) s.textContent = t; };
 const shBusy = t => { SH.busy = t; const s = $('#sh-st'); if (s) s.textContent = t; };
+
+/* ---------- search and autofill ---------- */
+const shBadge = i => i.kind === 'mine' ? (i.custom ? 'Yours' : 'Logged') : i.kind === 'usda' ? (i.generic ? 'USDA' : 'USDA brand') : 'Open Food Facts';
+// Foods already in the library, per 100 g.
+function shLocal(q) {
+  const t = q.toLowerCase().split(/\s+/).filter(Boolean); if (!t.length) return [];
+  const out = [];
+  for (const name of IDX.meta.keys()) {
+    const n = name.toLowerCase(); if (!t.every(w => n.includes(w))) continue;
+    const o = perUnit(name, 'g'); if (!o) continue;
+    out.push({ kind: 'mine', custom: !!S.foods[name], name, brand: '', kcal: o.k * 100, pro: o.p * 100, carb: o.c * 100, fat: o.f * 100, fiber: (o.b || 0) * 100, rank: n.startsWith(t[0]) ? 0 : 1 });
+  }
+  return out.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name)).slice(0, 6);
+}
+function shSugHtml() {
+  const row = (i, k) => `<button type="button" class="sh-sugrow" data-act="sh-fill" data-i="${k}"><span class="sh-sugn">${esc(i.name)}</span><span class="sh-sugs muted">${i.brand ? esc(i.brand) + ' · ' : ''}${n0(i.kcal)} kcal · P ${n0(i.pro)} · C ${n0(i.carb)} · F ${n0(i.fat)} per 100 g</span><em class="sh-sugb">${esc(shBadge(i))}</em></button>`;
+  const rows = SH.sug.map(row).join(''), st = SH.sugBusy ? '<p class="muted sh-sugm" role="status">Searching the food databases</p>' : SH.sugMsg ? `<p class="muted sh-sugm">${esc(SH.sugMsg)}</p>` : '';
+  return rows + st;
+}
+function shSugRender() { const el = $('#sh-sug'); if (el) el.innerHTML = shSugHtml(); }
+function shSearch(q) {
+  SH.q = q; q = q.trim(); clearTimeout(SH.timer); SH.seq++;
+  if (q.length < 2) { SH.sug = []; SH.sugBusy = false; SH.sugMsg = ''; shSugRender(); return; }
+  SH.sug = shLocal(q); SH.sugBusy = true; SH.sugMsg = ''; shSugRender();
+  const my = SH.seq;
+  SH.timer = setTimeout(async () => {
+    let u, o;
+    try { [u, o] = await afRemote(q); } catch (e) { u = { list: [], err: 'net' }; o = []; }
+    if (my !== SH.seq) return;
+    const have = new Set(SH.sug.map(i => i.name.toLowerCase()));
+    const remote = [...u.list.slice(0, 6), ...o.slice(0, 6)].filter(i => i.kcal > 0 || i.pro > 0 || i.carb > 0 || i.fat > 0).map(i => ({ ...i, fiber: i.fiber || 0 }));
+    SH.sug = [...SH.sug, ...remote.filter(i => !have.has(i.name.toLowerCase()))];
+    SH.sugBusy = false;
+    SH.sugMsg = !SH.sug.length ? (u.err === 'busy' ? 'The food database is busy. Try again in a minute.' : u.err === 'net' ? 'Could not reach the food databases. Check your connection, or type the values.' : 'No match. Try a simpler word, or type the values.') : '';
+    shSugRender();
+  }, 350);
+}
+// Put a chosen food's nutrition (per 100 g) into the form. A pack size and price already typed are kept.
+function shFill(i) {
+  const d = SH.draft || shNew(), full = [i.brand && !i.name.toLowerCase().includes(i.brand.toLowerCase()) ? i.brand : '', i.name].filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 60).trim();
+  Object.assign(d, { name: full, basis: '100', kcal: String(r1(i.kcal)), pro: String(r1(i.pro)), carb: String(r1(i.carb)), fat: String(r1(i.fat)), fiber: i.fiber ? String(r1(i.fiber)) : '', src: shBadge(i), note: `Filled in from ${shBadge(i)}, per 100 g. Add the pack size and the price.` });
+  SH.draft = d; SH.q = ''; SH.sug = []; SH.sugMsg = ''; SH.sugBusy = false; SH.seq++; clearTimeout(SH.timer); render();
+  const f = $(d.pack ? '#sf-price' : '#sf-pack'); if (f) f.focus();
+}
 
 /* ---------- actions ---------- */
 async function shLookup(code) {
@@ -184,6 +235,7 @@ function shAct(a, d) {
         .catch(e => { stopScan(); if (!/cancel/i.test(String(e && e.message))) shStatus(String(e && e.message || 'Could not open the camera.').slice(0, 140)); });
       return true;
     }
+    case 'sh-fill': { const i = SH.sug[Number(d.i)]; if (i) shFill(i); return true; }
     case 'sh-photo': { const f = $('#sh-file'); if (f) f.click(); return true; }
     case 'sh-cancel': SH.draft = null; render(); return true;
     case 'sh-sort': SH.sort = d.v; shSave(); render(); return true;
@@ -203,5 +255,5 @@ function shAct(a, d) {
   return false;
 }
 // Keep what is typed, and the photo picked.
-document.addEventListener('input', e => { const k = e.target && e.target.dataset && e.target.dataset.sf; if (k && SH.draft) SH.draft[k] = e.target.value; });
+document.addEventListener('input', e => { if (e.target && e.target.id === 'sh-q') shSearch(e.target.value); const k = e.target && e.target.dataset && e.target.dataset.sf; if (k && SH.draft) SH.draft[k] = e.target.value; });
 document.addEventListener('change', e => { if (e.target && e.target.id === 'sh-file') { const f = e.target.files[0]; e.target.value = ''; shRead(f); } });

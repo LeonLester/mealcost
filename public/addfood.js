@@ -40,20 +40,26 @@ function afRecent(max) {
 const afReg = list => { for (const i of list) AF.items.set(i.key, i); return list; };
 
 /* ---------- remote search ---------- */
-function afSearch() {
-  const q = AF.q.trim(); clearTimeout(AF.timer);
-  if (q.length < 2) { AF.usda = []; AF.off = []; AF.busy = false; AF.err = ''; afResults(); return; }
-  AF.busy = true; AF.err = ''; afResults();
-  AF.timer = setTimeout(async () => {
-    const my = ++AF.seq, base = window.MealNative && MealNative.isNative ? 'https://mealcost.coachleonidas.com' : '';
-    const usda = fetch(`${base}/api/food-search?q=${encodeURIComponent(q)}`).then(r => r.json()).then(j => ({ list: (j.foods || []).map(f => ({ key: 'u|' + f.id, kind: 'usda', name: afTitle(f.name), brand: afTitle(f.brand || ''), per: '100g', kcal: f.kcal, pro: f.pro, carb: f.carb, fat: f.fat, fiber: f.fiber, x: f.x || {}, serving: f.serving, generic: f.kind === 'Generic' })), err: j.error })).catch(() => ({ list: [], err: 'net' }));
-    const off = fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=15&fields=code,product_name,brands,nutriments`).then(r => r.json()).then(j => (j.products || []).map(p => {
+/* Searches USDA (through the worker) and Open Food Facts. Resolves to [{ list, err }, offList]. */
+function afRemote(q) {
+  const base = window.MealNative && MealNative.isNative ? 'https://mealcost.coachleonidas.com' : '';
+  const usda = fetch(`${base}/api/food-search?q=${encodeURIComponent(q)}`).then(r => r.json()).then(j => ({ list: (j.foods || []).map(f => ({ key: 'u|' + f.id, kind: 'usda', name: afTitle(f.name), brand: afTitle(f.brand || ''), per: '100g', kcal: f.kcal, pro: f.pro, carb: f.carb, fat: f.fat, fiber: f.fiber, x: f.x || {}, serving: f.serving, generic: f.kind === 'Generic' })), err: j.error })).catch(() => ({ list: [], err: 'net' }));
+  const off = fetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=15&fields=code,product_name,brands,nutriments`).then(r => r.json()).then(j => (j.products || []).map(p => {
       const n = p.nutriments || {}, kj = Number(n['energy_100g']), kcal = Number.isFinite(Number(n['energy-kcal_100g'])) ? Number(n['energy-kcal_100g']) : Number.isFinite(kj) ? kj / 4.184 : 0;
       const nm = String(p.product_name || '').trim(); if (!nm) return null;
       const o = offNutrients(n, kcal); if (!(o.kcal > 0) && !(o.pro > 0) && !(o.carb > 0) && !(o.fat > 0)) return null;
       return Object.assign(o, { key: 'o|' + p.code, kind: 'off', name: afTitle(nm).slice(0, 70), brand: afTitle(String(p.brands || '').split(',')[0].trim()).slice(0, 40), per: '100g' });
     }).filter(Boolean)).catch(() => []);
-    const [u, o] = await Promise.all([usda, off]);
+  return Promise.all([usda, off]);
+}
+
+function afSearch() {
+  const q = AF.q.trim(); clearTimeout(AF.timer);
+  if (q.length < 2) { AF.usda = []; AF.off = []; AF.busy = false; AF.err = ''; afResults(); return; }
+  AF.busy = true; AF.err = ''; afResults();
+  AF.timer = setTimeout(async () => {
+    const my = ++AF.seq;
+    const [u, o] = await afRemote(q);
     if (my !== AF.seq) return;
     AF.usda = afReg(u.list); AF.off = afReg(o); AF.busy = false;
     AF.err = !u.list.length && !o.length ? (u.err === 'busy' ? 'The food database is busy. Try again in a minute.' : u.err === 'net' ? 'Could not reach the food databases. Check your connection.' : '') : '';
