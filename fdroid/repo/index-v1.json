@@ -1,0 +1,155 @@
+{
+  "repo": {
+    "timestamp": 1796994918000,
+    "version": 20002,
+    "name": "Coach Leonidas apps",
+    "icon": "icon.png",
+    "address": "https://leonlester.github.io/mealcost/fdroid/repo",
+    "description": "Apps by Coach Leonidas. Free and open source."
+  },
+  "requests": {
+    "install": [],
+    "uninstall": []
+  },
+  "apps": [
+    {
+      "categories": [
+        "Sports & Health"
+      ],
+      "suggestedVersionCode": "84",
+      "description": "Log what you eat, add your grocery prices once, and see what every meal,\nday and week costs, and which foods give the most protein per euro.\n\n* Track foods by hand or import a Cronometer export\n* Cost per meal, day and week, with offers and price changes\n* Best value ranking: grams of protein, carbs and fat per currency unit\n* Build meals and recipes and add them to your diary\n* Look up foods by barcode (Open Food Facts, USDA FoodData Central)\n* Light and dark theme, works offline\n* No account needed. Your data stays on your phone unless you sign in to sync.\n\nThe barcode scan button uses Google's code scanner and needs Google Play\nservices. Typing the barcode number works on every phone.",
+      "issueTracker": "https://github.com/LeonLester/mealcost/issues",
+      "license": "MIT",
+      "sourceCode": "https://github.com/LeonLester/mealcost",
+      "summary": "Food diary that shows what your meals cost",
+      "webSite": "https://mealcost.coachleonidas.com",
+      "added": 1796994917000,
+      "packageName": "com.coachleonidas.mealcost",
+      "lastUpdated": 1796994918000,
+      "localized": {
+        "en-US": {
+          "icon": "icon_jLAj66aJ7QD-Kz7LxsbBkYSdKoBszqFNJSV4iPx1MpM=.png",
+          "name": "Meal cost"
+        }
+      }
+    }
+  ],
+  "packages": {
+    "com.coachleonidas.mealcost": [
+      {
+        "added": 1796994918000,
+        "apkName": "com.coachleonidas.mealcost_84.apk",
+        "hash": "89b32541a13a3dcab09798c6482b3d1815121f6a7ef9d8b5b512dfa26ddcad0a",
+        "hashType": "sha256",
+        "minSdkVersion": 24,
+        "nativecode": [
+          "arm64-v8a",
+          "armeabi-v7a",
+          "x86",
+          "x86_64"
+        ],
+        "packageName": "com.coachleonidas.mealcost",
+        "sig": "52d55d9865dc19b18623204a0a749c55",
+        "signer": "ca784118ccb67cdd5e5e78d32a95e5e6e82f10c4685d9a75743b7312a26a7388",
+        "size": 33971559,
+        "targetSdkVersion": 36,
+        "uses-permission": [
+          [
+            "android.permission.INTERNET",
+            null
+          ],
+          [
+            "android.permission.REQUEST_INSTALL_PACKAGES",
+            null
+          ],
+          [
+            "com.coachleonidas.mealcost.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+            null
+          ],
+          [
+            "android.permission.ACCESS_NETWORK_STATE",
+            null
+          ]
+        ],
+        "versionCode": 84,
+        "versionName": "1.0.84"
+      },
+      {
+        "added": 1796994917000,
+        "apkName": "com.coachleonidas.mealcost_83.apk",
+        "hash": "c5210dceac7865dd4243890e31a9cc15f64799ca37a0a09206337ceb21d47b28",
+        "hashType": "sha256",
+        "minSdkVersion": 24,
+        "nativecode": [
+          "arm64-v8a",
+          "armeabi-v7a",
+          "x86",
+          "x86_64"
+        ],
+        "packageName": "com.coachleonidas.mealcost",
+        "sig": "52d55d9865dc19b18623204a0a749c55",
+        "signer": "ca784118ccb67cdd5e5e78d32a95e5e6e82f10c4685d9a75743b7312a26a7388",
+        "size": 33973276,
+        "targetSdkVersion": 36,
+        "uses-permission": [
+          [
+            "android.permission.INTERNET",
+            null
+          ],
+          [
+            "android.permission.REQUEST_INSTALL_PACKAGES",
+            null
+          ],
+          [
+            "com.coachleonidas.mealcost.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+            null
+          ],
+          [
+            "android.permission.ACCESS_NETWORK_STATE",
+            null
+          ]
+        ],
+        "versionCode": 83,
+        "versionName": "1.0.83"
+      },
+      {
+        "added": 1796994917000,
+        "apkName": "com.coachleonidas.mealcost_82.apk",
+        "hash": "7b827e022e88c2a2d3568b81fe038a1b5a84248f903ece1697fd4b9d840e0f7b",
+        "hashType": "sha256",
+        "minSdkVersion": 24,
+        "nativecode": [
+          "arm64-v8a",
+          "armeabi-v7a",
+          "x86",
+          "x86_64"
+        ],
+        "packageName": "com.coachleonidas.mealcost",
+        "sig": "52d55d9865dc19b18623204a0a749c55",
+        "signer": "ca784118ccb67cdd5e5e78d32a95e5e6e82f10c4685d9a75743b7312a26a7388",
+        "size": 33971088,
+        "targetSdkVersion": 36,
+        "uses-permission": [
+          [
+            "android.permission.INTERNET",
+            null
+          ],
+          [
+            "android.permission.REQUEST_INSTALL_PACKAGES",
+            null
+          ],
+          [
+            "com.coachleonidas.mealcost.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+            null
+          ],
+          [
+            "android.permission.ACCESS_NETWORK_STATE",
+            null
+          ]
+        ],
+        "versionCode": 82,
+        "versionName": "1.0.82"
+      }
+    ]
+  }
+}
