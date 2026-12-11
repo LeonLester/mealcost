@@ -36,8 +36,8 @@
     "hash": "44198a8c26ef7267e81c4214eb9eaa7e"
   },
   "/Users/leo/coding/mealcost/tests/test_app.py": {
-    "mtime": 1796857387.467856,
-    "hash": "12d06475f4479d83b4ddae8e9d8f6c0e"
+    "mtime": 1796994503.337492,
+    "hash": "4b06898a753e68d121d2f283064ae835"
   },
   "/Users/leo/coding/mealcost/tests/mock_llama.py": {
     "mtime": 1794680537.2990463,
@@ -64,8 +64,8 @@
     "hash": "e91c4de09bcddccc2b2fd33494aff980"
   },
   "/Users/leo/coding/mealcost/public/native.js": {
-    "mtime": 1794680280.5595276,
-    "hash": "e1f026c396eca1b38999d44822245ffb"
+    "mtime": 1796857888.693737,
+    "hash": "48163698cb28253f30131ddb22174982"
   },
   "/Users/leo/coding/mealcost/public/planner.js": {
     "mtime": 1796569682.9788814,
@@ -95,6 +95,10 @@
     "mtime": 1794603842.016253,
     "hash": "5f3e0f60b6dbf49d637ddcf4ccacb99f"
   },
+  "/Users/leo/coding/mealcost/public/cook.js": {
+    "mtime": 1796994299.3770032,
+    "hash": "0668ef7b5d575bf79b79b86d7914a029"
+  },
   "/Users/leo/coding/mealcost/public/pantry.js": {
     "mtime": 1794687595.1504822,
     "hash": "1f595546f565ce4853d74455d281dcc9"
@@ -104,16 +108,16 @@
     "hash": "c004fe2e0138855982879cc02aa98129"
   },
   "/Users/leo/coding/mealcost/public/more.js": {
-    "mtime": 1796563791.6935332,
-    "hash": "580b4ff5209b9e59ebc7ed5b91760e9a"
+    "mtime": 1796994299.5318675,
+    "hash": "20446499fd0d976f58f56ea8c6d8afe1"
   },
   "/Users/leo/coding/mealcost/public/app.js": {
-    "mtime": 1796567404.725118,
-    "hash": "1664600caa9a26ae949403734183a9b1"
+    "mtime": 1796994387.5059204,
+    "hash": "5d6a3c2d8c5e709099a5c324e7401374"
   },
   "/Users/leo/coding/mealcost/public/sw.js": {
-    "mtime": 1796846674.132179,
-    "hash": "a2b67bf5ef4d6a1d89439ffb1a634173"
+    "mtime": 1796994299.5316567,
+    "hash": "cc299a7e7a7a240f92674b9b97ce420d"
   },
   "/Users/leo/coding/mealcost/public/nutrition.js": {
     "mtime": 1795020482.550609,
@@ -180,8 +184,8 @@
     "hash": "049f07fb1822dd404a13132617c1a5a7"
   },
   "/Users/leo/coding/mealcost/public/index.html": {
-    "mtime": 1796846674.1320813,
-    "hash": "a093f4e1f98d6be20d8f2a4864a4052b"
+    "mtime": 1796994299.5315468,
+    "hash": "35787258d72126ca210cb6335dfd0059"
   },
   "/Users/leo/coding/mealcost/public/terms.html": {
     "mtime": 1794475121.202933,

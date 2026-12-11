@@ -2,7 +2,7 @@
 'use strict';
 
 const PLUS_IC = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-const MORE_TABS = ['more', 'goals', 'meals', 'account', 'admin', 'pantry', 'plan', 'combos', 'groceries'];
+const MORE_TABS = ['more', 'goals', 'meals', 'account', 'admin', 'pantry', 'plan', 'combos', 'groceries', 'cook'];
 const navOf2 = t => ['progress', 'weight', 'week', 'trends'].includes(t) ? 'progress' : MORE_TABS.includes(t) ? 'more' : t;
 
 function navHtml() {
@@ -78,6 +78,7 @@ function moreView() {
     moreRow('#combos', '', TABIC.meals, 'Meal combos', 'Food combinations that fit your limits'),
     moreRow('#shop', '', I('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'), 'Compare products', 'Scan, add the price, see the best value'),
     moreRow('#pantry', '', I('<path d="M5 8h14v12H5zM4 4h16v4H4zM9 12h6"/>'), 'Pantry', 'What is in the house, and meal ideas'),
+    moreRow('#cook', '', I('<path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7zM9 7c0-1.500 1-1.500 1-3M14 7c0-1.500 1-1.500 1-3"/>'), 'Raw to cooked', 'How much cooked food equals the raw weight'),
     moreRow('#prices', '', TABIC.prices, 'Foods and prices', 'What each food costs, offers and merges')
   ])}
   ${sec('Account', [

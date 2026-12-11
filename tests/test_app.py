@@ -723,6 +723,16 @@ try:
         gp.click('.pa-row:has-text("Basmati") [data-act=pantry-del]'); gp.wait_for_timeout(200)
         check('a pantry item can be removed', gp.locator('.pa-row:has-text("Basmati")').count() == 0)
 
+        # raw to cooked calculator, with no data and no sign-in
+        gn = b.new_context(viewport={'width': 1360, 'height': 900}, locale='en-US').new_page(); gn.goto(BASE); gn.wait_for_selector('.hero')
+        check('raw to cooked is offered on the start page without data', gn.locator('.hero a[href="#cook"]').count() == 1)
+        gn.click('.hero a[href="#cook"]'); gn.wait_for_selector('#ck-raw')
+        check('raw to cooked opens without data or sign-in', gn.locator('#ck-raw').count() == 1)
+        gn.fill('#ck-raw', '200'); gn.fill('#ck-cooked', '500'); gn.fill('#ck-portion', '80')
+        check('raw to cooked gives the cooked weight for a raw portion', '200 g cooked' in gn.inner_text('#ck-out'))
+        gn.fill('#ck-plate', '300')
+        check('raw to cooked converts a plated weight back to raw', '120 g' in gn.inner_text('#ck-plate-out'))
+
         # month plan and meal combos
         gp.goto(BASE + '#combos'); gp.wait_for_selector('#cb-out')
         gp.wait_for_selector('[data-act=cb-save]')

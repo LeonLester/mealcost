@@ -141,7 +141,6 @@ h1[tabindex="-1"]:focus{outline:none}
 .chart .c b{font-size:13px;font-weight:600;white-space:nowrap;background:var(--card);padding:0 3px;border-radius:2px;position:relative}
 .chart .c i{display:block;width:100%;max-width:64px;border-radius:3px 3px 0 0}
 .hline{position:absolute;left:0;right:0;border-top:2px dashed}
-.hlabel{position:absolute;right:0;background:var(--card);padding:0 4px;font-size:13px}
 .xlabels{display:flex;gap:8px;border-top:1px solid var(--ink);padding-top:8px}
 .xlabels span{flex:1 1 0;min-width:0;text-align:center;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden}
 .legend{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px 24px;font-size:13px;color:var(--muted)}
@@ -497,32 +496,13 @@ h1,h2,h3{font-weight:650;letter-spacing:-.01em}
 .fgrid .field{width:100%}
 #fform{display:flex;flex-direction:column;gap:12px}
 /* burger menu and drawer (phones) */
-.burger,.scrim,.drawer{display:none}
 @media (max-width:640px){
-  .burger{display:flex;grid-row:1;grid-column:1;align-items:center;justify-content:center;width:44px;height:44px;border:0;background:transparent;color:var(--ink);border-radius:22px;margin:8px 0 0 4px}
   .shell{grid-template-columns:auto 1fr}
   .shell .brand{grid-column:2;padding-left:4px}
   .shell .tools{display:none}
-  .scrim{display:block;position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s}
-  .drawer{display:flex;flex-direction:column;position:fixed;z-index:41;top:0;bottom:0;left:0;width:min(320px,86vw);background:var(--paper);border-right:1px solid var(--line);padding:8px 8px 24px;transform:translateX(-102%);transition:transform .22s ease;overflow-y:auto;visibility:hidden}
-  .drawer-open .scrim{opacity:1;pointer-events:auto}
-  .drawer-open .drawer{transform:none;visibility:visible}
-  .drawer .dhead{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 16px;font-size:18px}
-  .drawer .dhead .burger{grid-row:auto;grid-column:auto;margin:0}
-  .ditem{display:flex;align-items:center;gap:16px;width:100%;min-height:52px;padding:8px 16px;border:0;background:transparent;color:var(--ink);font-size:16px;text-align:left;border-radius:14px;text-decoration:none}
-  .ditem:active{background:var(--card)}
-  .ditem svg{color:var(--muted);flex:none}
-  .dsec{padding:20px 16px 4px;font-size:13px;color:var(--muted)}
-  .dwho{padding:4px 16px 8px;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
-  .ditem.danger{color:#C0392B}
-  :root[data-theme=dark] .ditem.danger{color:#FF7A6B}
-  .drawer{overflow-y:auto}
-  .dlinks{margin-top:auto;padding:24px 16px 0;display:flex;flex-direction:column;gap:12px;font-size:14px}
-  .dlinks a{color:var(--muted)}
   footer.site .legal{display:none}
   .titlerow .btn{min-height:44px}
 }
-@media (prefers-reduced-motion:reduce){.drawer,.scrim{transition:none}}
 .bc{display:flex;flex-direction:column;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .bcrow{display:flex;gap:8px}
 .bcrow .field{flex:1;min-width:0}
@@ -554,9 +534,6 @@ h1,h2,h3{font-weight:650;letter-spacing:-.01em}
 .opt{display:flex;align-items:center;justify-content:space-between;min-height:52px;padding:8px 16px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:16px;text-align:left}
 .opt[aria-checked=true]{border-color:var(--brand-ink);font-weight:600}
 .dlg-actions{display:flex;justify-content:flex-end}
-.curtool .field{width:auto;height:40px;padding:0 8px;font-size:14px}
-.ditem em{margin-left:auto;font-style:normal;color:var(--muted);font-size:14px}
-.ditem .dcur{margin-left:auto;width:auto;min-width:88px;height:40px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--line);overflow:hidden}
 .kpis>div{flex:none;padding:18px 22px;border-left:0;background:var(--card)}
 .kpis .v{font-size:36px}
@@ -604,7 +581,6 @@ h1,h2,h3{font-weight:650;letter-spacing:-.01em}
 .vtab td.r:last-child,.vtab th.r:last-child{padding-right:0}
 .logo{flex:none;border-radius:8px;align-self:center}
 .brand .logo{margin-right:-4px}
-.dlogo{display:flex;align-items:center;gap:10px}
 @media (max-width:640px){.shell .brand{flex-direction:row;align-items:center;gap:8px}.shell .brand .logo{width:28px;height:28px;margin:0}}
 
 /* v4: Prices on phones as one compact list */
@@ -669,9 +645,6 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto}
 .dz-day[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
 .dz-day[aria-pressed=true] small{color:inherit;opacity:.8}
 .dz-day[aria-pressed=true].today b{color:inherit}
-.dz-mini{margin-top:auto;width:60%;max-width:26px;height:16px;display:flex;align-items:flex-end;background:transparent}
-.dz-mini i{display:block;width:100%;background:var(--m-kcal);border-radius:2px;min-height:0}
-.dz-day[aria-pressed=true] .dz-mini i{background:var(--on-ink)}
 .dz-cols{margin-top:22px}
 .dz-sum,.dz-cost,.dz-nut{padding:18px}
 .dz-energy{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px}
@@ -688,7 +661,6 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto}
 .dz-mhead{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-bottom:5px}
 .dz-mhead small{color:var(--muted);font-weight:400}
 .dz-split,.dz-small{font-size:13px;color:var(--muted);margin-top:12px}
-.dz-cta{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);font-size:14px}
 .dz-costhead{display:flex;justify-content:space-between;align-items:baseline}
 .dz-costhead b{font:700 26px var(--display)}
 .dz-costline{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);margin:8px 0 6px}
@@ -746,24 +718,7 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto}
 .titlerow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 @media (min-width:641px){
   .shell .topbar .wrap{flex-wrap:nowrap;gap:8px 20px;align-items:center;padding-top:8px;padding-bottom:0}
-  .burger{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;background:transparent;color:var(--ink);border-radius:22px;margin-left:-10px;flex:none}
-  .burger:hover{background:var(--card)}
-  .scrim{display:block;position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s}
-  .drawer{display:flex;flex-direction:column;position:fixed;z-index:41;top:0;bottom:0;left:0;width:340px;background:var(--paper);border-right:1px solid var(--line);padding:8px 8px 24px;transform:translateX(-102%);transition:transform .22s ease;overflow-y:auto;visibility:hidden}
-  .drawer-open .scrim{opacity:1;pointer-events:auto}
-  .drawer-open .drawer{transform:none;visibility:visible}
-  .drawer .dhead{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 16px;font-size:18px}
-  .drawer .dhead .burger{margin:0}
-  .ditem{display:flex;align-items:center;gap:16px;width:100%;min-height:48px;padding:8px 16px;border:0;background:transparent;color:var(--ink);font-size:16px;text-align:left;border-radius:12px;text-decoration:none;cursor:pointer}
-  .ditem:hover{background:var(--card)}
-  .ditem svg{color:var(--muted);flex:none}
-  .ditem em{margin-left:auto;font-style:normal;color:var(--muted);font-size:14px}
-  .dsec{padding:18px 16px 4px;font-size:13px;color:var(--muted)}
-  .dlinks{margin-top:auto;padding:24px 16px 0;display:flex;flex-direction:column;gap:12px;font-size:14px}
-  .dlinks a{color:var(--muted)}
 }
-.dsec{padding:18px 16px 4px;font-size:13px;color:var(--muted)}
-@media (prefers-reduced-motion:reduce){.drawer,.scrim{transition:none}}
 .pricetag.xs{padding:8px 38px 8px 32px;gap:10px;clip-path:polygon(0 0,calc(100% - 20px) 0,100% 50%,calc(100% - 20px) 100%,0 100%)}
 .pricetag.xs::before{left:12px;margin-top:-4px;width:8px;height:8px}
 .pricetag.xs .n{font-size:28px;letter-spacing:-.02em}
@@ -827,7 +782,6 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto}
 .dz-day{min-height:62px;padding:6px 2px 4px}
 .dz-day.today b{color:var(--brand-ink)}
 .dz-day[aria-pressed=true]{background:var(--brand);border-color:var(--brand-ink);color:var(--on-brand)}
-.dz-day[aria-pressed=true] .dz-mini i{background:var(--on-brand)}
 .dz-nut{padding:12px 16px}
 .kpis .v,.big,.tbig{color:var(--brand-ink)}
 .tab svg{color:inherit}
@@ -852,7 +806,6 @@ dialog{max-height:calc(100dvh - 24px);overflow-y:auto}
   .dz-strip{margin-top:10px;gap:4px}
   .dz-day{min-height:54px;border-radius:12px}
   .dz-day b{font-size:15px}
-  .dz-mini{height:10px}
   .dz-sum{padding:12px 14px;border-radius:16px}
   .dz-num{font-size:28px}
   .dz-energy{margin-bottom:6px}
@@ -936,7 +889,6 @@ i.df.p{color:var(--m-fib)}i.df.m{color:var(--offer-ink)}i.df.c{color:var(--m-car
 .gtrow:first-child{border-top:0}
 
 /* ===== bottom bar with a centre + button, the Add sheet, and More ===== */
-.burger,.scrim,.drawer{display:none!important}
 .tab.plus{background:none;border:0;cursor:pointer;font:inherit;color:var(--on-brand)}
 .plusdot{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:var(--brand);color:var(--on-brand);box-shadow:0 4px 12px rgba(0,0,0,.28)}
 .plusl{display:none}

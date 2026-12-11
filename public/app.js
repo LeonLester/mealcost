@@ -371,6 +371,7 @@ function importView() {
           <button class="btn primary" data-act="start-manual">Start tracking</button>
           <button class="btn outline" data-act="sample">Try it with sample data</button>
           <button class="btn outline" data-act="import">Import Cronometer export</button>
+          <a class="btn outline" href="#cook">Raw to cooked calculator</a>
         </div>
         <div style="margin-top:18px;max-width:560px">${dropzone('food')}</div>
         ${window.MealSync && MealSync.available && MealSync.ready ? (MealSync.signed
@@ -409,9 +410,7 @@ function siteFooter() {
 
 /* ============ view: shell ============ */
 const LOGO = '<img class="logo" src="/logo-mark.png" width="30" height="30" alt="">';
-const TABLBL = { add: 'Add food', day: 'Diary', prices: 'Foods', progress: 'Progress', week: 'Spending', weight: 'Weight', goals: 'Daily goals', plan: 'Month plan', combos: 'Meal combos', groceries: 'Grocery list' };
-const NAV = [['day', 'Diary'], ['progress', 'Progress'], ['prices', 'Foods'], ['meals', 'Meals']];
-const navOf = t => ['progress', 'weight', 'week', 'trends'].includes(t) ? 'progress' : t === 'goals' ? 'day' : t;
+const TABLBL = { add: 'Add food', day: 'Diary', prices: 'Foods', progress: 'Progress', week: 'Spending', weight: 'Weight', goals: 'Daily goals', plan: 'Month plan', combos: 'Meal combos', groceries: 'Grocery list', cook: 'Raw to cooked' };
 const tabLbl = t => TABLBL[t] || cap(t);
 const TABIC = {
   progress: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9"/><path d="M15 6h6v6"/></svg>',
@@ -445,9 +444,6 @@ function openTheme() {
     <div class="opts" role="radiogroup" aria-label="Theme">${[['auto', 'Match my device'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button type="button" class="opt" role="radio" aria-checked="${cur === v}" data-act="set-theme" data-v="${v}"><span>${l}</span>${cur === v ? '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>' : ''}</button>`).join('')}</div>
     <div class="dlg-actions"><button type="button" class="btn" data-act="close-dlg">Close</button></div></form>`;
   dlg.setAttribute('aria-labelledby', 'dlg-title'); dlg.showModal();
-}
-function toolBtn(act, label, cls = '') {
-  return `<button class="btn sm tb ${cls}" data-act="${act}" aria-label="${esc(label)}" title="${esc(label)}">${TOOLIC[act]}<span class="lbl">${esc(label)}</span></button>`;
 }
 
 
@@ -502,7 +498,7 @@ function updateBanner() {
 }
 const sbCollapsed = () => { try { return localStorage.getItem('mcc.sbcol') === '1'; } catch (e) { return false; } };
 function appView() {
-  const body = S.tab === 'prices' ? pricesView() : S.tab === 'week' ? progNav('week') + weekView() : S.tab === 'trends' ? progNav('trends') + trendsView() : S.tab === 'progress' ? progNav('progress') + progressView() : S.tab === 'weight' ? progNav('weight') + weightView() : S.tab === 'meals' ? mealsView() : S.tab === 'account' ? accountView() : S.tab === 'goals' ? goalsView() : S.tab === 'admin' ? adminView() : S.tab === 'more' ? moreView() : S.tab === 'pantry' ? pantryView() : S.tab === 'add' ? addView() : S.tab === 'shop' ? shopView() : S.tab === 'plan' ? planView() : S.tab === 'combos' ? combosView() : S.tab === 'groceries' ? groceriesView() : diaryView();
+  const body = S.tab === 'prices' ? pricesView() : S.tab === 'week' ? progNav('week') + weekView() : S.tab === 'trends' ? progNav('trends') + trendsView() : S.tab === 'progress' ? progNav('progress') + progressView() : S.tab === 'weight' ? progNav('weight') + weightView() : S.tab === 'meals' ? mealsView() : S.tab === 'account' ? accountView() : S.tab === 'goals' ? goalsView() : S.tab === 'admin' ? adminView() : S.tab === 'more' ? moreView() : S.tab === 'pantry' ? pantryView() : S.tab === 'add' ? addView() : S.tab === 'shop' ? shopView() : S.tab === 'plan' ? planView() : S.tab === 'combos' ? combosView() : S.tab === 'groceries' ? groceriesView() : S.tab === 'cook' ? cookView() : diaryView();
   return `
   <div class="shell${sbCollapsed() ? ' sb-collapsed' : ''}">
   <header class="topbar"><div class="wrap">
@@ -550,131 +546,9 @@ function accountView() {
 }
 
 /* ============ view: day ============ */
-function swapFor(es) {
-  // Suggest a cheaper food with similar protein density for the priciest high-protein item.
-  const rates = new Map();
-  for (const [name, list] of IDX.byName) {
-    if (S.recipes[name]) continue;
-    let g = 0, pro = 0, cpg = null;
-    for (const e of list) {
-      if (e.type === 'count') continue;
-      g += e.qty; pro += e.pro;
-      if (cpg == null) { const c = costOf(e, false); if (c.cost != null && e.qty > 0) cpg = calcRaw(e) / e.qty; }
-    }
-    if (g > 0 && cpg != null) rates.set(name, { cpg, ppg: pro / g });
-  }
-  let best = null;
-  for (const e of es) {
-    if (e.type === 'count' || e.pro < 15 || S.recipes[e.name]) continue;
-    const c = costOf(e); const mine = rates.get(e.name);
-    if (c.cost == null || !mine || mine.ppg <= 0) continue;
-    for (const [name, r] of rates) {
-      if (name === e.name || r.ppg < 0.08) continue;
-      const ratio = r.ppg / mine.ppg;
-      if (ratio < 0.6 || ratio > 1.6) continue;
-      const newPro = e.qty * r.ppg, newCost = e.qty * r.cpg, saving = c.cost - newCost;
-      if (newPro < e.pro * 0.95 || saving < Math.max(0.2, c.cost * 0.1)) continue;
-      if (!best || saving > best.saving) best = { from: e.name, to: name, qty: e.qty, unit: e.unit, saving: r2(saving), dPro: newPro - e.pro };
-    }
-  }
-  return best;
-}
-function calcRaw(e) { const pi = priceInfo(e.name, e.date, false); return pi ? calc(e, pi) : 0; }
 
 function emptyDiary(title) {
   return `<h1 class="h1" id="h1" tabindex="-1">${title}</h1><div class="card pad" style="margin-top:24px;max-width:560px"><h2 style="font-size:17px">Nothing is logged yet</h2><p class="muted" style="margin-top:8px">Build a meal and add it to your diary, or import a Cronometer export. Either way it shows up here.</p><div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:16px"><button class="btn primary" data-act="log-food">Log a food</button><a class="btn" href="#meals">Build a meal</a><button class="btn" data-act="import">Add Cronometer export</button></div></div>`;
-}
-function dayView() {
-  const dates = IDX.dates;
-  if (!dates.length) return emptyDiary('Day');
-  if (!S.day || !IDX.byDate.has(S.day)) S.day = dates[dates.length - 1];
-  const day = S.day, es = IDX.byDate.get(day), sm = summarize(es), idx = dates.indexOf(day);
-  const start = Math.max(0, Math.min(idx - 3, dates.length - 7)), win = dates.slice(start, start + 7);
-  const wt = win.map(d => ({ d, t: summarize(IDX.byDate.get(d)).cost }));
-  const wmax = Math.max(...wt.map(x => x.t), 1);
-  const names = [...new Set(es.map(e => e.name))];
-  const bad = names.filter(n => issue(n));
-  const offerNames = [...new Set(es.filter(e => costOf(e).offer).map(e => e.name))];
-  const groups = groupEntries(es);
-  const swap = swapFor(es);
-  const pp = sm.pro > 0 && sm.cost > 0 ? sm.cost / (sm.pro / 100) : null;
-  const pk = sm.kcal > 0 && sm.cost > 0 ? sm.cost / (sm.kcal / 1000) : null;
-
-  const mealHtml = groups.map(([g, list]) => {
-    let cost = 0, kcal = 0;
-    const items = list.map((e, li) => {
-      const c = costOf(e); kcal += e.kcal;
-      const rec = S.recipes[e.name];
-      let cell, note = '';
-      if (c.cost == null) {
-        const lbl = { needgpu: 'Add grams per item', recipe: 'Price the ingredients', needyield: 'Set recipe weight' }[c.why] || 'Set price';
-        cell = `<button class="setprice" data-act="${rec ? 'edit-recipe' : 'goto-price'}" data-name="${esc(e.name)}">${lbl}</button>`;
-      } else {
-        cost += c.cost;
-        const tag = c.offer ? '<span class="offer-tag">Offer</span>' : '';
-        cell = rec
-          ? `<button class="costbtn" data-act="edit-recipe" data-name="${esc(e.name)}" aria-label="Edit the recipe ${esc(e.name)}">${tag}<span>${money(c.cost)}</span></button>`
-          : `<button class="costbtn" data-act="offer" data-date="${day}" data-name="${esc(e.name)}" aria-label="Change the price of ${esc(e.name)} for this day">${tag}<span>${money(c.cost)}</span></button>`;
-        if (!rec && c.offer && c.pi.base != null) note = `<div class="note">${money(c.pi.price)} per ${esc(basisText(c.pi.basis, e.name))} today, usually ${money(c.pi.base)}</div>`;
-        else if (!rec && c.offer) note = `<div class="note">${money(c.pi.price)} per ${esc(basisText(c.pi.basis, e.name))} today</div>`;
-        if (c.est) note += `<div class="note" style="color:var(--muted)">Serving size estimated from calories</div>`;
-      }
-      const key = `${day}|${g}|${li}`, open = !!rec && S.open.has(key);
-      const toggle = rec ? `<div><button class="btn link" data-act="toggle-recipe" data-key="${esc(key)}" aria-expanded="${open}">${open ? 'Hide' : 'Show'} ingredients</button></div>` : '';
-      let subs = '';
-      if (open) {
-        const fr = recipeFrac(rec, e), rc = recipeCostOf(rec, e.date);
-        subs = `<div class="subitems">${rc.parts.map(p => `<div class="subitem"><span>${esc(p.it.name)}</span><span class="amt">${fr == null ? '' : qtyFmt(Number(p.it.qty) * fr) + ' ' + esc(p.it.unit)}</span><span class="lead"></span>${p.cost != null && fr != null ? `<span>${money(r2(p.cost * fr))}</span>` : `<button class="setprice" data-act="goto-price" data-name="${esc(p.e.name)}">${p.why === 'needgpu' ? 'Add grams per item' : 'Set price'}</button>`}</div>`).join('')}</div>`;
-      }
-      const ei = S.entries.indexOf(e), en = esc(e.name);
-      return `<div class="swipe"><button class="swipe-del" data-act="del-entry" data-i="${ei}" aria-label="Delete ${en}" tabindex="-1">${TOOLIC.trash}</button><div class="item"><button class="ibtn" data-act="edit-entry" data-i="${ei}" aria-label="Edit ${en}">${TOOLIC.edit}</button><div class="imain"><button class="iname" data-act="edit-entry" data-i="${ei}"><span class="nm">${en}</span><span class="amt">${qtyFmt(e.qty)} ${esc(e.unit)}</span></button>${note}${rec ? `<button class="btn link" data-act="toggle-recipe" data-key="${esc(key)}" aria-expanded="${open}">${open ? 'Hide' : 'Show'} ingredients</button>` : ''}</div>${cell}</div></div>${subs}`;
-    }).join('');
-    return `<section class="meal"><div class="meal-head"><h2>${esc(g)}</h2><span class="kcal">${n0(kcal)} kcal</span><span class="cost">${money(r2(cost))}</span></div><div style="margin-top:8px">${items}<button class="btn link" data-act="log-food" data-date="${day}" data-group="${esc(g)}">Add to ${esc(g.toLowerCase())}</button></div></section>`;
-  }).join('');
-
-  const budget = S.budget > 0 ? S.budget : null;
-  const left = budget ? r2(budget - sm.cost) : 0;
-  const pct = budget ? Math.min(100, Math.round(sm.cost / budget * 100)) : 0;
-
-  return `
-  <div class="pagehead">
-    <h1 class="h1" id="h1" tabindex="-1">${esc(dLong(day))}</h1>
-    <div style="display:flex;gap:8px">
-      <button class="iconbtn" data-act="prev-day" aria-label="Previous day"${idx <= 0 ? ' disabled' : ''}>${IC.left}</button>
-      <button class="iconbtn" data-act="next-day" aria-label="Next day"${idx >= dates.length - 1 ? ' disabled' : ''}>${IC.right}</button>
-    </div>
-    <button class="btn sm" data-act="log-food" data-date="${day}">Log a food</button>
-    ${dates.length > 7 ? `<label class="sr" for="daysel">Pick a day</label><select class="field" id="daysel">${dates.slice().reverse().map(d => `<option value="${d}"${d === day ? ' selected' : ''}>${esc(dMed(d))}</option>`).join('')}</select>` : ''}
-    ${bad.length ? `<a class="status warn" href="#prices" data-act="unpriced-link">${IC.info}${bad.length} ${bad.length === 1 ? 'food needs' : 'foods need'} a price</a>` : `<a class="status" href="#prices">${IC.check}All ${names.length} foods priced</a>`}
-  </div>
-  <div class="strip" role="group" aria-label="Pick a day">${wt.map(x => `<button class="daybtn" data-act="pick-day" data-date="${x.d}" aria-pressed="${x.d === day}"><i style="height:${Math.max(3, Math.round(x.t / wmax * 28))}px"></i><small>${esc(dShort(x.d))}</small><b>${money(x.t)}</b></button>`).join('')}</div>
-  <div class="cols" style="margin-top:32px">
-    <div class="card main2" style="padding:8px 32px 16px">${mealHtml}<p class="muted" style="margin:16px 0 8px;font-size:13px">Select any price to change it for this day only. Your standard prices stay as they are.</p></div>
-    <aside class="side">
-      <div class="card" style="padding:28px 28px 24px">
-        <div class="pricetag"><span class="n">${money(sm.cost)}</span><span class="l">for the day</span></div>
-        ${sm.saved > 0.004 ? `<p style="margin-top:16px;color:var(--brand-dark)">${offerNames.length === 1 ? `Your offer on ${esc(offerNames[0])}` : `Your ${offerNames.length} offers`} saved you ${money(sm.saved)} today.</p>` : ''}
-        ${sm.unpriced ? `<p style="margin-top:12px;font-size:14px">Totals leave out ${sm.unpriced} ${sm.unpriced === 1 ? 'item' : 'items'} without a price.</p>` : ''}
-        <div style="margin-top:22px">
-          ${budget ? `<div class="row" style="justify-content:space-between;font-size:14px"><span>Daily budget ${money(budget)}</span><b>${left >= 0 ? money(left) + ' left' : money(-left) + ' over'}</b></div>
-          <div class="bar" role="img" aria-label="${pct} percent of the daily budget used" style="margin-top:8px"><div style="width:${pct}%${left < 0 ? ';background:var(--ink)' : ''}"></div></div>
-          <button class="btn link" data-act="budget">Change budget</button>` : `<button class="btn outline" data-act="budget">Set a daily budget</button>`}
-        </div>
-      </div>
-      <div class="card statline" style="padding:24px 28px">
-        ${pp != null ? `<div><div class="big">${money(pp)}</div><div class="muted" style="font-size:13px">per 100 g protein</div></div>` : ''}
-        ${pk != null ? `<div><div class="big">${money(pk)}</div><div class="muted" style="font-size:13px">per 1,000 kcal</div></div>` : ''}
-        <div><div class="big">${n0(sm.pro)} g</div><div class="muted" style="font-size:13px">protein, ${n0(sm.kcal)} kcal</div></div>
-      </div>
-      ${swap ? `<div class="card" style="padding:24px 28px"><h2 style="font-size:17px">A cheaper way to hit your protein</h2>
-        <p style="margin-top:10px">Swap the ${qtyFmt(swap.qty)} ${esc(swap.unit)} of ${esc(swap.from)} for ${qtyFmt(swap.qty)} ${esc(swap.unit)} of ${esc(swap.to)}. It saves ${money(swap.saving)}${swap.dPro >= 1 ? ' and adds ' + n0(swap.dPro) + ' g of protein' : ' and keeps the protein about the same'}.</p>
-        <p class="muted" style="margin-top:8px;font-size:13px">Based on your own prices and today's offers.</p></div>` : ''}
-      <div style="display:flex;flex-wrap:wrap;gap:10px">
-        <button class="btn primary" style="flex:1 1 160px" data-act="share-image">Make share image</button>
-        <button class="btn" style="flex:1 1 160px" data-act="copy-day">Copy as text</button>
-      </div>
-    </aside>
-  </div>`;
 }
 
 /* ============ view: prices ============ */
@@ -1478,8 +1352,7 @@ function weekView() {
 /* ============ render + routing ============ */
 function render() {
   const sc0 = $('#scroller'), keep = sc0 ? sc0.scrollTop : 0;
-  document.body.classList.remove('drawer-open');
-  const shell = hasData() || (S.tab === 'admin' && window.MealSync && MealSync.admin) || S.tab === 'more' || S.tab === 'add' || S.tab === 'shop';
+  const shell = hasData() || (S.tab === 'admin' && window.MealSync && MealSync.admin) || S.tab === 'more' || S.tab === 'add' || S.tab === 'shop' || S.tab === 'cook';
   $('#app').innerHTML = shell ? appView() : importView();
   if ($('#goalform') && typeof goalsCheck === 'function') goalsCheck();
   if (S.tab === 'add' && typeof afInit === 'function') afInit();
@@ -1488,7 +1361,7 @@ function render() {
 }
 function route() {
   const h = location.hash.replace('#', '');
-  const t = ['day', 'prices', 'week', 'trends', 'meals', 'account', 'goals', 'progress', 'weight', 'admin', 'more', 'pantry', 'add', 'shop', 'plan', 'combos', 'groceries'].includes(h) ? h : 'day';
+  const t = ['day', 'prices', 'week', 'trends', 'meals', 'account', 'goals', 'progress', 'weight', 'admin', 'more', 'pantry', 'add', 'shop', 'plan', 'combos', 'groceries', 'cook'].includes(h) ? h : 'day';
   const changed = t !== S.tab;
   S.tab = t;
   S.error = '';
@@ -2238,17 +2111,15 @@ document.addEventListener('click', e => {
     }
     case 'wi-add': (S.whatif = S.whatif || []).push({ name: '', price: '' }); render(); break;
     case 'wi-del': S.whatif.splice(Number(d.i), 1); render(); break;
-    case 'drawer': document.body.classList.toggle('drawer-open'); t.setAttribute('aria-expanded', document.body.classList.contains('drawer-open')); break;
-    case 'tour': document.body.classList.remove('drawer-open'); openTour(0); render(); break;
+    case 'tour': openTour(0); render(); break;
     case 'tour-off': tourMark(); render(); break;
     case 'tour-go': openTour(Number(d.i)); break;
     case 'tour-open': $('#dlg').close(); go(d.tab); break;
     case 'appban-off': try { localStorage.setItem('mcc.appban', '1'); } catch (e) { /* storage blocked */ } render(); break;
     case 'update-get': toast('Downloading the update'); MealNative.installUpdate(S.update.url).then(r => { if (r && r.needsPermission) toast('Allow installs from Meal cost, then tap Download again'); }).catch(() => toast('Could not download the update. Try again when online.')); break;
     case 'update-skip': MealNative.skipUpdate(S.update.latest); S.update.skipped = true; render(); break;
-    case 'update-check': document.body.classList.remove('drawer-open'); MealNative.checkUpdate(true).then(u => { S.update = u; S.updNote = u && !u.available ? `You have the latest version (build ${u.current}).` : ''; go('day'); render(); }).catch(() => { S.updNote = 'Could not check for updates. Try again when online.'; go('day'); render(); }); break;
+    case 'update-check': MealNative.checkUpdate(true).then(u => { S.update = u; S.updNote = u && !u.available ? `You have the latest version (build ${u.current}).` : ''; go('day'); render(); }).catch(() => { S.updNote = 'Could not check for updates. Try again when online.'; go('day'); render(); }); break;
     case 'upd-note-off': S.updNote = ''; render(); break;
-    case 'drawer-close': document.body.classList.remove('drawer-open'); break;
     case 'sample': loadSample(); break;
     case 'pick-day': S.day = d.date; render(); break;
     case 'prev-day': { const i = IDX.dates.indexOf(S.day); if (i > 0) { S.day = IDX.dates[i - 1]; render(); } break; }
@@ -2302,7 +2173,7 @@ document.addEventListener('click', e => {
     case 'unmerge': delete S.merges[d.src]; reindex(); ensurePrices(); saveAll(); { const cur = canon(d.src); $('#dlg').close(); render(); toast(`${d.src} is separate again`); void cur; } break;
     case 'export-csv': exportCsv(); break;
     case 'theme': openTheme(); break;
-    case 'set-theme': MealTheme.set(d.v); $('#dlg').close(); document.body.classList.remove('drawer-open'); render(); toast('Theme: ' + cap(d.v)); break;
+    case 'set-theme': MealTheme.set(d.v); $('#dlg').close(); render(); toast('Theme: ' + cap(d.v)); break;
     case 'backup': backup(); break;
     case 'restore': $('#pfile').click(); break;
     case 'reset':
