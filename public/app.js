@@ -1356,6 +1356,7 @@ function render() {
   $('#app').innerHTML = shell ? appView() : importView();
   if ($('#goalform') && typeof goalsCheck === 'function') goalsCheck();
   if (S.tab === 'add' && typeof afInit === 'function') afInit();
+  if (S.tab === 'cook' && typeof cookInit === 'function') cookInit();
   { const sc = $('#scroller'); if (sc && keep) sc.scrollTop = keep; }
   document.title = (hasData() ? tabLbl(S.tab) + ' | ' : '') + 'Meal cost calculator | Coach Leonidas';
 }
@@ -1840,7 +1841,7 @@ function openDiary(name) {
   if (!dlg.open) dlg.showModal();
   $('#dd').focus();
 }
-function addToDiary(name, date, group, eaten, quiet) {
+function addToDiary(name, date, group, eaten, quiet, stay) {
   const m = S.meals[name], k = eaten / (Number(m.servings) > 0 ? Number(m.servings) : 1), list = [];
   for (const it of m.items) {
     const n = canon(it.name), q = r2(it.qty * k), o = perUnit(n, it.unit === 'item' ? 'item' : 'g');
@@ -1850,6 +1851,7 @@ function addToDiary(name, date, group, eaten, quiet) {
   S.entries = S.entries.concat(list).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
   pantryUseEntries(list);
   reindex(); ensurePrices(); saveEntries(); saveAll();
+  if (stay) return list.length;
   S.day = date; if ($('#dlg').open) $('#dlg').close(); go('day'); if (!quiet) toast(`Added to ${dMed(date)}`);
 }
 

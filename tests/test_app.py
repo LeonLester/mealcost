@@ -726,12 +726,34 @@ try:
         # raw to cooked calculator, with no data and no sign-in
         gn = b.new_context(viewport={'width': 1360, 'height': 900}, locale='en-US').new_page(); gn.goto(BASE); gn.wait_for_selector('.hero')
         check('raw to cooked is offered on the start page without data', gn.locator('.hero a[href="#cook"]').count() == 1)
-        gn.click('.hero a[href="#cook"]'); gn.wait_for_selector('#ck-raw')
-        check('raw to cooked opens without data or sign-in', gn.locator('#ck-raw').count() == 1)
-        gn.fill('#ck-raw', '200'); gn.fill('#ck-cooked', '500'); gn.fill('#ck-portion', '80')
-        check('raw to cooked gives the cooked weight for a raw portion', '200 g cooked' in gn.inner_text('#ck-out'))
+        gn.click('.hero a[href="#cook"]'); gn.wait_for_selector('#ck-rows')
+        check('raw to cooked opens without data or sign-in', gn.locator('.ck-row [data-ck=raw]').count() == 1)
+        gn.fill('.ck-row [data-ck=raw]', '200'); gn.fill('#ck-total', '500'); gn.fill('#ck-portions', '2')
+        check('raw to cooked gives the cooked weight of one portion', '250 g cooked' in gn.inner_text('#ck-out'))
         gn.fill('#ck-plate', '300')
         check('raw to cooked converts a plated weight back to raw', '120 g' in gn.inner_text('#ck-plate-out'))
+        xs = gn.evaluate("[...document.querySelectorAll('.ck-set .field')].map(e => Math.round(e.getBoundingClientRect().height))")
+        check('raw to cooked boxes share one height', len(set(xs)) == 1, str(xs))
+
+        # raw to cooked with several ingredients linked to foods, saved as a meal and spread over days
+        gq = b.new_context(viewport={'width': 1360, 'height': 900}, locale='en-US').new_page(); gq.goto(BASE); gq.click('text=Try it with sample data'); gq.wait_for_selector('.pricetag .n')
+        gq.goto(BASE + '#cook'); gq.wait_for_selector('#ck-rows')
+        foods = gq.evaluate("[...document.querySelectorAll('#ck-list option')].map(o => o.value)")
+        check('raw to cooked offers your foods', len(foods) >= 2)
+        gq.fill('#ck-rows .ck-row >> nth=0 >> [data-ck=name]', foods[0]); gq.fill('#ck-rows .ck-row >> nth=0 >> [data-ck=raw]', '200')
+        gq.click('[data-ck-act=add]'); gq.wait_for_selector('#ck-rows .ck-row >> nth=1')
+        gq.fill('#ck-rows .ck-row >> nth=1 >> [data-ck=name]', foods[1]); gq.fill('#ck-rows .ck-row >> nth=1 >> [data-ck=raw]', '100')
+        gq.fill('#ck-total', '450'); gq.fill('#ck-portions', '3')
+        check('each ingredient shows its macros', 'kcal' in gq.inner_text('#ck-info-0') and 'kcal' in gq.inner_text('#ck-info-1'))
+        check('per portion macros are shown', 'Per portion' in gq.inner_text('#ck-out') and '150 g cooked' in gq.inner_text('#ck-out'))
+        gq.fill('#ck-mname', 'Prep test'); gq.fill('#ck-start', '2030-01-10')
+        gq.check('#ck-todiary')
+        n_en = gq.evaluate("window.__mealcost.S.entries.length")
+        gq.click('[data-ck-act=spread]'); gq.wait_for_timeout(300)
+        S_ = "window.__mealcost.S"
+        check('meal prep saves the meal with its portions', gq.evaluate(S_ + ".meals['Prep test'] && " + S_ + ".meals['Prep test'].servings") == 3)
+        check('meal prep puts one portion a day in the plan', gq.evaluate("['2030-01-10','2030-01-11','2030-01-12'].every(d => " + S_ + ".plan.days[d] && " + S_ + ".plan.days[d].some(x => x && x.meal === 'Prep test' && x.sv === 1))") and gq.evaluate(S_ + ".plan.days['2030-01-13'] === undefined"))
+        check('meal prep adds the portions to the diary days', gq.evaluate(S_ + ".entries.length") == n_en + 6 and gq.evaluate("['2030-01-10','2030-01-11','2030-01-12'].every(d => " + S_ + ".entries.some(e => e.date === d))"))
 
         # month plan and meal combos
         gp.goto(BASE + '#combos'); gp.wait_for_selector('#cb-out')
